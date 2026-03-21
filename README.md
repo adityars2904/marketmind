@@ -1,12 +1,12 @@
 # MarketMind
 
-**AI-Powered Financial Intelligence Platform** — A Bloomberg Terminal-lite web application powered by Claude AI.
+**AI-Powered Financial Intelligence Platform** — A Bloomberg Terminal-lite web application powered by Google Gemini AI.
 
 ## Features
 
 - 🕯️ Interactive candlestick charts with volume and technical indicators
 - 📊 Comprehensive fundamentals panel (valuation, profitability, growth, balance sheet, analyst)
-- 🤖 AI-generated analysis powered by Claude (summary, bull/bear cases, outlook rating)
+- 🤖 AI-generated analysis powered by Gemini (summary, bull/bear cases, outlook rating)
 - 📰 News feed with AI sentiment scoring (bullish/neutral/bearish)
 - 🔎 Stock screener with multi-filter support
 - 📋 Watchlist with live price updates and sparklines
@@ -23,7 +23,7 @@
 | Backend | FastAPI, Python 3.11+ |
 | Database | PostgreSQL (Supabase) |
 | Cache | Redis (Upstash) |
-| AI | Anthropic Claude API |
+| AI | Google Gemini API (2.5 Flash) |
 | Deploy | Vercel (frontend) + Render.com (backend) |
 
 ## Getting Started

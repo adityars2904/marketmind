@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * AIAnalysisPanel — displays Claude-generated analysis with bull/bear cases, outlook, and risks.
+ * AIAnalysisPanel — displays Gemini-generated analysis with bull/bear cases, outlook, and risks.
  */
 import { useState } from "react";
 import type { AIAnalysisBlock } from "@/lib/types";

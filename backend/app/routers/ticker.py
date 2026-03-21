@@ -51,9 +51,9 @@ async def get_ticker(
     # AI: sentiment scoring + analysis (only if ai=true)
     ai_analysis = None
     if ai:
-        # Score news sentiment with Claude Haiku
+        # Score news sentiment with Gemini 2.5 Flash
         news_items = await score_news_sentiment(news_items, redis_client=redis_client)
-        # Generate AI analysis with Claude Sonnet
+        # Generate AI analysis with Gemini 2.5 Flash
         ai_analysis = await generate_analysis(
             symbol, data, news_items, redis_client=redis_client
         )
