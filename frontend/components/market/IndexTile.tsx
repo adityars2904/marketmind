@@ -5,6 +5,7 @@
  */
 import type { MarketIndexItem } from "@/lib/types";
 import { formatCurrency, formatPercent } from "@/lib/formatters";
+import Link from "next/link";
 
 interface Props {
   item: MarketIndexItem;
@@ -41,17 +42,19 @@ export default function IndexTile({ item }: Props) {
   const isPositive = (item.change_pct ?? 0) >= 0;
 
   return (
-    <div className="border border-[var(--border)] rounded-xl p-4 hover:bg-[var(--surface-alt)] transition-colors">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs text-[var(--muted)]">{item.name}</p>
-          <p className="text-lg font-semibold mt-0.5">{formatCurrency(item.price)}</p>
-          <p className={`text-sm font-medium ${isPositive ? "text-emerald-500" : "text-red-500"}`}>
-            {formatPercent(item.change_pct)}
-          </p>
+    <Link href={`/ticker/${item.symbol}`} className="block">
+      <div className="border border-[var(--border)] rounded-xl p-4 hover:bg-[var(--surface-alt)] transition-colors h-full">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-xs text-[var(--muted)]">{item.name}</p>
+            <p className="text-lg font-semibold mt-0.5">{formatCurrency(item.price)}</p>
+            <p className={`text-sm font-medium ${isPositive ? "text-emerald-500" : "text-red-500"}`}>
+              {formatPercent(item.change_pct)}
+            </p>
+          </div>
+          {item.sparkline && <MiniSparkline data={item.sparkline} />}
         </div>
-        {item.sparkline && <MiniSparkline data={item.sparkline} />}
       </div>
-    </div>
+    </Link>
   );
 }

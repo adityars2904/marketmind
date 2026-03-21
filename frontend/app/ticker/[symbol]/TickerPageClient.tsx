@@ -4,7 +4,7 @@
  * Client-side ticker page — chart, header, fundamentals, news, AI, peers.
  * Wrapped in ErrorBoundary at the page level.
  */
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import ErrorBoundary from "@/components/common/ErrorBoundary";
 import ChartPanel from "@/components/chart/ChartPanel";
 import TickerHeader from "@/components/ticker/TickerHeader";
@@ -13,6 +13,7 @@ import NewsPanel from "@/components/ticker/NewsPanel";
 import AIAnalysisPanel from "@/components/ticker/AIAnalysisPanel";
 import PeerComparisonTable from "@/components/ticker/PeerComparisonTable";
 import { fetchTicker, fetchPeers } from "@/lib/api";
+import { useSettings } from "@/store/settingsStore";
 import type { TickerResponse, TimeRange, PeerItem } from "@/lib/types";
 
 interface TickerPageClientProps {
@@ -24,6 +25,8 @@ export default function TickerPageClient({ data: initialData }: TickerPageClient
   const [range, setRange] = useState<TimeRange>(initialData.ohlcv.range as TimeRange);
   const [loading, setLoading] = useState(false);
   const [peers, setPeers] = useState<PeerItem[]>([]);
+  const defaultTimeRange = useSettings((s) => s.default_time_range as TimeRange);
+  const prevDefaultRef = useRef(defaultTimeRange);
 
   // Fetch peers on mount
   useEffect(() => {
@@ -47,6 +50,16 @@ export default function TickerPageClient({ data: initialData }: TickerPageClient
     },
     [data.symbol]
   );
+
+  // React to global default time range changes from settings
+  useEffect(() => {
+    if (defaultTimeRange !== prevDefaultRef.current) {
+      prevDefaultRef.current = defaultTimeRange;
+      if (defaultTimeRange !== range) {
+        handleRangeChange(defaultTimeRange);
+      }
+    }
+  }, [defaultTimeRange, range, handleRangeChange]);
 
   const handleAIRefresh = useCallback(async () => {
     try {
@@ -85,7 +98,7 @@ export default function TickerPageClient({ data: initialData }: TickerPageClient
         />
 
         {/* Bottom grid: Fundamentals + News side by side */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className={`grid grid-cols-1 ${data.fundamentals ? "lg:grid-cols-2" : ""} gap-6`}>
           {data.fundamentals && (
             <FundamentalsPanel
               fundamentals={data.fundamentals}

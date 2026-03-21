@@ -75,7 +75,7 @@ export default function FilterSidebar({ onApply, loading }: Props) {
         <label className="text-xs font-medium text-[var(--muted)] uppercase tracking-wider">
           P/E Ratio
         </label>
-        <div className="mt-1.5 flex gap-2">
+        <div className="mt-1.5 grid grid-cols-2 gap-2">
           <input
             type="number"
             placeholder="Min"

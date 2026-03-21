@@ -17,8 +17,8 @@ from app.services.cache_service import cache_get, cache_set, get_cache_key
 logger = logging.getLogger("marketmind.ai")
 
 # Claude model identifiers — exact API strings
-CLAUDE_ANALYSIS_MODEL = "claude-sonnet-4-6"
-CLAUDE_SENTIMENT_MODEL = "claude-haiku-4-5-20251001"
+CLAUDE_ANALYSIS_MODEL = "claude-3-5-sonnet-20241022"
+CLAUDE_SENTIMENT_MODEL = "claude-3-haiku-20240307"
 
 
 def _get_client() -> anthropic.Anthropic:

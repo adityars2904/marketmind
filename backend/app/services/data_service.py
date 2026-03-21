@@ -69,10 +69,22 @@ def _safe_get(info: dict, key: str, default=None):
     return val if val is not None else default
 
 
-def _build_quote(info: dict) -> QuoteBlock:
-    """Build QuoteBlock from yfinance info dict."""
-    price = _safe_get(info, "currentPrice") or _safe_get(info, "regularMarketPrice", 0.0)
-    prev_close = _safe_get(info, "previousClose") or _safe_get(info, "regularMarketPreviousClose", 0.0)
+def _build_quote(info: dict, hist: pd.DataFrame) -> QuoteBlock:
+    """Build QuoteBlock from yfinance info dict, falling back to history if info is missing."""
+    price = _safe_get(info, "currentPrice") or _safe_get(info, "regularMarketPrice")
+    if price is None and not hist.empty:
+        price = float(hist.iloc[-1]["Close"])
+    else:
+        price = price or 0.0
+
+    prev_close = _safe_get(info, "previousClose") or _safe_get(info, "regularMarketPreviousClose")
+    if prev_close is None and len(hist) > 1:
+        prev_close = float(hist.iloc[-2]["Close"])
+    elif prev_close is None and not hist.empty:
+        prev_close = float(hist.iloc[-1]["Open"])
+    else:
+        prev_close = prev_close or 0.0
+
     change = round(price - prev_close, 4) if price and prev_close else 0.0
     change_pct = round((change / prev_close) * 100, 4) if prev_close else 0.0
 
@@ -243,17 +255,24 @@ async def fetch_ticker_data(
     """
     params = TIME_RANGE_MAP.get(range_key, TIME_RANGE_MAP["1y"])
 
-    try:
-        # Parallel yfinance calls via asyncio.to_thread
-        info, hist = await asyncio.gather(
-            asyncio.to_thread(_sync_fetch_info, symbol),
-            asyncio.to_thread(_sync_fetch_history, symbol, params["period"], params["interval"]),
-        )
-    except Exception as e:
-        logger.warning(f"yfinance fetch failed for {symbol}: {e}")
-        raise ValueError(f"Ticker {symbol} not found") from e
+    # Parallel yfinance calls via asyncio.to_thread with isolated exception handling
+    results = await asyncio.gather(
+        asyncio.to_thread(_sync_fetch_info, symbol),
+        asyncio.to_thread(_sync_fetch_history, symbol, params["period"], params["interval"]),
+        return_exceptions=True,
+    )
 
-    if not info or info.get("regularMarketPrice") is None and info.get("currentPrice") is None:
+    info_res, hist_res = results
+    
+    info = info_res if not isinstance(info_res, Exception) else {}
+    hist = hist_res if not isinstance(hist_res, Exception) else pd.DataFrame()
+    
+    if isinstance(info_res, Exception):
+        logger.warning(f"yfinance info fetch failed for {symbol}: {info_res}")
+    if isinstance(hist_res, Exception):
+        logger.warning(f"yfinance history fetch failed for {symbol}: {hist_res}")
+
+    if not info and hist.empty:
         raise ValueError(f"Ticker {symbol} not found")
 
     # Determine asset class
@@ -261,7 +280,7 @@ async def fetch_ticker_data(
     asset_class = QUOTE_TYPE_MAP.get(quote_type, _classify_asset(symbol))
 
     # Build response blocks
-    quote = _build_quote(info)
+    quote = _build_quote(info, hist)
     fundamentals = _build_fundamentals(info)
     ohlcv = _build_ohlcv(hist, range_key, params["interval"])
 

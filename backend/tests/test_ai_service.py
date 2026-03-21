@@ -13,10 +13,10 @@ from app.models.schemas import NewsItem
 class TestModelIdentifiers:
     def test_analysis_model_exact_string(self):
         """Model identifier must be the exact Claude API string."""
-        assert CLAUDE_ANALYSIS_MODEL == "claude-sonnet-4-6"
+        assert CLAUDE_ANALYSIS_MODEL == "claude-3-5-sonnet-20241022"
 
     def test_sentiment_model_exact_string(self):
-        assert CLAUDE_SENTIMENT_MODEL == "claude-haiku-4-5-20251001"
+        assert CLAUDE_SENTIMENT_MODEL == "claude-3-haiku-20240307"
 
 
 class TestPromptTemplates:

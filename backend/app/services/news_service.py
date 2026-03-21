@@ -47,6 +47,7 @@ async def fetch_news(
     symbol: str,
     redis_client: Optional[aioredis.Redis] = None,
     limit: int = 10,
+    refresh: bool = False,
 ) -> list[NewsItem]:
     """
     Fetch news for a symbol. Checks Redis cache first (30m TTL).
@@ -56,7 +57,7 @@ async def fetch_news(
     cache_key = get_cache_key("news", symbol)
 
     # Check cache
-    if redis_client:
+    if redis_client and not refresh:
         cached = await cache_get(redis_client, cache_key)
         if cached:
             logger.debug(f"News cache HIT for {symbol}")

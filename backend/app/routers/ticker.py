@@ -46,7 +46,7 @@ async def get_ticker(
         raise HTTPException(status_code=404, detail=f"Ticker {symbol} not found")
 
     # Fetch news separately via news_service (with its own 30m cache)
-    news_items = await fetch_news(symbol, redis_client=redis_client)
+    news_items = await fetch_news(symbol, redis_client=redis_client, refresh=refresh)
 
     # AI: sentiment scoring + analysis (only if ai=true)
     ai_analysis = None

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 
     max_watchlist_bulk: int = 20
 
-    model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
+    model_config = {"env_file": ".env", "env_file_encoding": "utf-8", "extra": "ignore"}
 
     @property
     def allowed_origins_list(self) -> list[str]:

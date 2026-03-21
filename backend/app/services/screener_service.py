@@ -35,7 +35,27 @@ SCREENER_UNIVERSE: dict[str, list[str]] = {
 }
 
 
-def _sync_fetch_screener_data(symbol: str) -> dict | None:
+import httpx
+
+# Global cache for FX rates (lazy loaded)
+_FX_RATES: dict[str, float] = {}
+
+async def _fetch_fx_rates() -> dict[str, float]:
+    global _FX_RATES
+    if _FX_RATES:
+        return _FX_RATES
+    try:
+        async with httpx.AsyncClient() as client:
+            resp = await client.get("https://api.frankfurter.dev/v1/latest?base=USD", timeout=5.0)
+            if resp.status_code == 200:
+                data = resp.json()
+                _FX_RATES = data.get("rates", {})
+                _FX_RATES["USD"] = 1.0
+    except Exception as e:
+        logger.warning(f"FX fetch failed: {e}")
+    return _FX_RATES
+
+def _sync_fetch_screener_data(symbol: str, rates: dict[str, float]) -> dict | None:
     """Fetch screener data for one ticker — synchronous."""
     try:
         ticker = yf.Ticker(symbol)
@@ -43,6 +63,17 @@ def _sync_fetch_screener_data(symbol: str) -> dict | None:
         price = info.get("currentPrice") or info.get("regularMarketPrice")
         if price is None:
             return None
+        
+        # Apply FX conversion to USD
+        currency = info.get("currency", "USD").upper()
+        rate = rates.get(currency, 1.0)
+        
+        # Convert to USD by dividing by the exchange rate (if base=USD)
+        usd_price = round(price / rate, 2)
+        
+        market_cap = info.get("marketCap")
+        usd_market_cap = round(market_cap / rate) if market_cap else None
+
         prev = info.get("previousClose") or info.get("regularMarketPreviousClose", 0)
         high_52 = info.get("fiftyTwoWeekHigh")
         low_52 = info.get("fiftyTwoWeekLow")
@@ -53,8 +84,8 @@ def _sync_fetch_screener_data(symbol: str) -> dict | None:
         return {
             "symbol": info.get("symbol", symbol),
             "name": info.get("longName") or info.get("shortName", symbol),
-            "price": price,
-            "market_cap": info.get("marketCap"),
+            "price": usd_price,
+            "market_cap": usd_market_cap,
             "pe_ratio": info.get("trailingPE"),
             "revenue_growth": info.get("revenueGrowth"),
             "net_margin": info.get("profitMargins"),
@@ -131,11 +162,14 @@ async def run_screener(f: ScreenerFilter) -> list[ScreenerResult]:
     # Don't fetch duplicates
     symbols = list(dict.fromkeys(symbols))
 
+    # Fetch FX rates once for to standardize currencies
+    rates = await _fetch_fx_rates()
+
     # Parallel fetch (batches of 10)
     all_data: list[dict] = []
     for i in range(0, len(symbols), 10):
         batch = symbols[i : i + 10]
-        tasks = [asyncio.to_thread(_sync_fetch_screener_data, sym) for sym in batch]
+        tasks = [asyncio.to_thread(_sync_fetch_screener_data, sym, rates) for sym in batch]
         results = await asyncio.gather(*tasks, return_exceptions=True)
         for result in results:
             if isinstance(result, dict) and result:

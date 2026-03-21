@@ -4,6 +4,7 @@
  * ChartPanel — Container for the chart and its controls.
  */
 import { TickerResponse, TimeRange } from "@/lib/types";
+import { useSettings } from "@/store/settingsStore";
 import LightweightChart from "./LightweightChart";
 import TimeRangeSelector from "./TimeRangeSelector";
 
@@ -20,6 +21,8 @@ export default function ChartPanel({
   onRangeChange,
   loading,
 }: ChartPanelProps) {
+  const selectedIndicators = useSettings((s) => s.default_indicators);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -37,7 +40,11 @@ export default function ChartPanel({
       </div>
 
       <div className={`relative bg-[var(--surface)] border border-[var(--border)] rounded-xl overflow-hidden ${loading ? "opacity-60" : ""}`}>
-        <LightweightChart candles={data.ohlcv.candles} />
+        <LightweightChart 
+          candles={data.ohlcv.candles} 
+          indicators={data.ohlcv.indicators} 
+          selectedIndicators={selectedIndicators} 
+        />
         
         {loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-[var(--surface)]/30 backdrop-blur-[1px]">

@@ -17,12 +17,26 @@ import {
   Time,
 } from "lightweight-charts";
 import { useTheme } from "next-themes";
-import type { Candle } from "@/lib/types";
+import type { Candle, Indicators } from "@/lib/types";
 
 interface LightweightChartProps {
   candles: Candle[];
+  indicators?: Indicators;
+  selectedIndicators?: string[];
   className?: string;
 }
+
+const INDICATOR_COLORS: Record<string, string> = {
+  rsi: "#a855f7", // purple-500
+  macd_line: "#3b82f6", // blue-500
+  macd_signal: "#f97316", // orange-500
+  bb_upper: "#0ea5e9", // cyan-500
+  bb_mid: "#ec4899", // pink-500
+  bb_lower: "#eab308", // yellow-500
+  ema_50: "#06b6d4", // cyan-500
+  ema_200: "#ec4899", // pink-500
+  vwap: "#eab308", // yellow-500
+};
 
 function candleToLW(c: Candle): CandlestickData<Time> {
   // Convert ISO timestamp or unix to lightweight-charts Time
@@ -38,11 +52,12 @@ function candleToVolume(c: Candle): HistogramData<Time> {
   return { time, value: c.volume, color };
 }
 
-export default function LightweightChart({ candles, className = "" }: LightweightChartProps) {
+export default function LightweightChart({ candles, indicators, selectedIndicators = [], className = "" }: LightweightChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const indicatorSeriesMap = useRef<Record<string, ISeriesApi<"Line">>>({});
   const { resolvedTheme } = useTheme();
 
   const isDark = resolvedTheme === "dark";
@@ -114,6 +129,7 @@ export default function LightweightChart({ candles, className = "" }: Lightweigh
       chartRef.current = null;
       candleSeriesRef.current = null;
       volumeSeriesRef.current = null;
+      indicatorSeriesMap.current = {};
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -125,8 +141,55 @@ export default function LightweightChart({ candles, className = "" }: Lightweigh
     const lwVolume = candles.map(candleToVolume);
     candleSeriesRef.current.setData(lwCandles);
     volumeSeriesRef.current.setData(lwVolume);
+    
+    // Manage indicators sync
+    const chart = chartRef.current;
+    if (chart && indicators) {
+      // Create missing series
+      selectedIndicators.forEach((key) => {
+        if (!indicatorSeriesMap.current[key]) {
+          indicatorSeriesMap.current[key] = chart.addLineSeries({
+            color: INDICATOR_COLORS[key] || "#888888",
+            lineWidth: 2,
+            priceScaleId: key === "rsi" ? "rsi_scale" : "right", // RSI usually needs its own axis but let's default to right for now
+          });
+        }
+      });
+      
+      // Remove unselected series
+      Object.keys(indicatorSeriesMap.current).forEach((key) => {
+        if (!selectedIndicators.includes(key)) {
+          chart.removeSeries(indicatorSeriesMap.current[key]);
+          delete indicatorSeriesMap.current[key];
+        }
+      });
+      
+      // Apply data to active series
+      selectedIndicators.forEach((key) => {
+        const series = indicatorSeriesMap.current[key];
+        // For MACD and BB we map multiple keys
+        // To simplify, we expand composite keys if needed or map directly.
+        const values = (indicators as any)[key] as (number | null)[];
+        if (series && values) {
+          const lineData = [];
+          for (let i = 0; i < values.length && i < candles.length; i++) {
+            if (values[i] !== null && values[i] !== undefined) {
+              const c = candles[i];
+              if (!c) continue;
+              const d = new Date(c.timestamp);
+              const time = Math.floor(d.getTime() / 1000) as unknown as Time;
+              lineData.push({ time, value: values[i] as number });
+            }
+          }
+          if (lineData.length > 0) {
+            series.setData(lineData);
+          }
+        }
+      });
+    }
+
     chartRef.current?.timeScale().fitContent();
-  }, [candles]);
+  }, [candles, indicators, selectedIndicators]);
 
   // Update theme without remounting
   useEffect(() => {
