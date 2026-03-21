@@ -3,6 +3,7 @@
 /**
  * PeerComparisonTable — horizontal table of the queried ticker vs up to 4 peers.
  */
+import Link from "next/link";
 import type { PeerItem } from "@/lib/types";
 import { formatCurrency, formatRatio, formatPercent, formatLargeNumber } from "@/lib/formatters";
 
@@ -50,10 +51,10 @@ export default function PeerComparisonTable({ peers, currentSymbol }: Props) {
                   }`}
                 >
                   <td className="px-4 py-3">
-                    <div>
-                      <span className="font-medium">{peer.symbol}</span>
+                    <Link href={`/ticker/${peer.symbol}`} className="block hover:opacity-80 transition-opacity group">
+                      <span className="font-medium text-[var(--accent)] group-hover:underline">{peer.symbol}</span>
                       <p className="text-xs text-[var(--muted)] truncate max-w-[150px]">{peer.name}</p>
-                    </div>
+                    </Link>
                   </td>
                   <td className="text-right px-4 py-3">{formatCurrency(peer.price)}</td>
                   <td className="text-right px-4 py-3">{formatLargeNumber(peer.market_cap)}</td>
