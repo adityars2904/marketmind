@@ -4,19 +4,19 @@ import pytest
 
 from app.services.ai_service import (
     _get_prompt_template,
-    CLAUDE_ANALYSIS_MODEL,
-    CLAUDE_SENTIMENT_MODEL,
+    GEMINI_ANALYSIS_MODEL,
+    GEMINI_SENTIMENT_MODEL,
 )
 from app.models.schemas import NewsItem
 
 
 class TestModelIdentifiers:
     def test_analysis_model_exact_string(self):
-        """Model identifier must be the exact Claude API string."""
-        assert CLAUDE_ANALYSIS_MODEL == "claude-3-5-sonnet-20241022"
+        """Model identifier must be the exact Gemini API string."""
+        assert GEMINI_ANALYSIS_MODEL == "gemini-2.5-flash"
 
     def test_sentiment_model_exact_string(self):
-        assert CLAUDE_SENTIMENT_MODEL == "claude-3-haiku-20240307"
+        assert GEMINI_SENTIMENT_MODEL == "gemini-2.5-flash"
 
 
 class TestPromptTemplates:

@@ -1,4 +1,4 @@
-"""Claude AI service — analysis generation and batch sentiment scoring."""
+"""Gemini AI service — analysis generation and batch sentiment scoring."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Optional
 
-import anthropic
+from google import genai
 import redis.asyncio as aioredis
 
 from app.config import get_settings
@@ -16,14 +16,14 @@ from app.services.cache_service import cache_get, cache_set, get_cache_key
 
 logger = logging.getLogger("marketmind.ai")
 
-# Claude model identifiers — exact API strings
-CLAUDE_ANALYSIS_MODEL = "claude-3-5-sonnet-20241022"
-CLAUDE_SENTIMENT_MODEL = "claude-3-haiku-20240307"
+# Gemini model identifiers
+GEMINI_ANALYSIS_MODEL = "gemini-2.5-flash"
+GEMINI_SENTIMENT_MODEL = "gemini-2.5-flash"
 
 
-def _get_client() -> anthropic.Anthropic:
+def _get_client() -> genai.Client:
     settings = get_settings()
-    return anthropic.Anthropic(api_key=settings.anthropic_api_key)
+    return genai.Client(api_key=settings.gemini_api_key)
 
 
 def _get_prompt_template(asset_class: str) -> str:
@@ -130,7 +130,7 @@ async def generate_analysis(
     redis_client: Optional[aioredis.Redis] = None,
 ) -> Optional[AIAnalysisBlock]:
     """
-    Generate AI analysis using Claude Sonnet.
+    Generate AI analysis using Gemini.
     Caches result in Redis for 1 hour.
     """
     settings = get_settings()
@@ -178,13 +178,15 @@ async def generate_analysis(
 
     try:
         client = _get_client()
-        response = client.messages.create(
-            model=CLAUDE_ANALYSIS_MODEL,
-            max_tokens=1024,
-            messages=[{"role": "user", "content": prompt}],
+        response = client.models.generate_content(
+            model=GEMINI_ANALYSIS_MODEL,
+            contents=prompt,
         )
 
-        raw_text = response.content[0].text.strip()
+        if not response.text:
+            return None
+
+        raw_text = response.text.strip()
         # Extract JSON from response
         if raw_text.startswith("```"):
             raw_text = raw_text.split("```")[1]
@@ -202,7 +204,7 @@ async def generate_analysis(
             outlook_rating=parsed["outlook_rating"],
             outlook_rationale=parsed["outlook_rationale"],
             generated_at=datetime.now(timezone.utc).isoformat(),
-            model=CLAUDE_ANALYSIS_MODEL,
+            model=GEMINI_ANALYSIS_MODEL,
         )
 
         # Cache for 1 hour
@@ -226,7 +228,7 @@ async def score_news_sentiment(
     redis_client: Optional[aioredis.Redis] = None,
 ) -> list[NewsItem]:
     """
-    Batch-score news headlines for sentiment using Claude Haiku.
+    Batch-score news headlines for sentiment using Gemini.
     Returns the same list with sentiment and sentiment_score populated.
     """
     if not news:
@@ -249,13 +251,15 @@ Return ONLY the JSON array, no other text."""
 
     try:
         client = _get_client()
-        response = client.messages.create(
-            model=CLAUDE_SENTIMENT_MODEL,
-            max_tokens=512,
-            messages=[{"role": "user", "content": prompt}],
+        response = client.models.generate_content(
+            model=GEMINI_SENTIMENT_MODEL,
+            contents=prompt,
         )
 
-        raw_text = response.content[0].text.strip()
+        if not response.text:
+            return news
+
+        raw_text = response.text.strip()
         if raw_text.startswith("```"):
             raw_text = raw_text.split("```")[1]
             if raw_text.startswith("json"):

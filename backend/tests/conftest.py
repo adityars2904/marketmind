@@ -5,6 +5,8 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 
+import os
+os.environ["GEMINI_API_KEY"] = "mock_key_for_tests"
 from app.main import app
 
 

@@ -6,7 +6,7 @@ from functools import lru_cache
 
 class Settings(BaseSettings):
     # Required
-    anthropic_api_key: str
+    gemini_api_key: str
     database_url: str  # Must include ?ssl=require for Supabase
     redis_url: str  # Upstash rediss:// URL
     allowed_origins: str = "http://localhost:3000"

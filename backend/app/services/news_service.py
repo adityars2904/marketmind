@@ -24,19 +24,47 @@ def _sync_fetch_news(symbol: str) -> list[dict]:
 
 
 def _parse_news_item(article: dict) -> NewsItem:
-    """Parse a raw yfinance news article into our schema."""
-    pub_ts = article.get("providerPublishTime")
+    """Parse a raw yfinance news article into our schema, supporting both old flat and new nested formats."""
+    content = article.get("content", article)
+
+    # 1. Title
+    headline = content.get("title", "")
+
+    # 2. URL
+    url = content.get("link")
+    if not url:
+        canonical = content.get("canonicalUrl", {})
+        if isinstance(canonical, dict):
+            url = canonical.get("url")
+        click_through = content.get("clickThroughUrl", {})
+        if not url and isinstance(click_through, dict):
+            url = click_through.get("url")
+
+    # 3. Source
+    source = content.get("publisher")
+    if not source:
+        provider = content.get("provider", {})
+        if isinstance(provider, dict):
+            source = provider.get("displayName")
+
+    # 4. Published At
     pub_at: Optional[str] = None
-    if pub_ts:
-        try:
-            pub_at = datetime.fromtimestamp(pub_ts, tz=timezone.utc).isoformat()
-        except Exception:
-            pass
+    pub_date_str = content.get("pubDate")
+    if pub_date_str and isinstance(pub_date_str, str):
+        pub_at = pub_date_str
+    else:
+        # Fallback to older format timestamp
+        pub_ts = content.get("providerPublishTime")
+        if pub_ts:
+            try:
+                pub_at = datetime.fromtimestamp(pub_ts, tz=timezone.utc).isoformat()
+            except Exception:
+                pass
 
     return NewsItem(
-        headline=article.get("title", ""),
-        url=article.get("link"),
-        source=article.get("publisher"),
+        headline=headline,
+        url=url,
+        source=source,
         published_at=pub_at,
         sentiment=None,   # Populated by AI service in Phase 3
         sentiment_score=None,
