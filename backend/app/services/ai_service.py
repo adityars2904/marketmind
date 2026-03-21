@@ -16,9 +16,13 @@ from app.services.cache_service import cache_get, cache_set, get_cache_key
 
 logger = logging.getLogger("marketmind.ai")
 
-# Gemini model identifiers
-GEMINI_ANALYSIS_MODEL = "gemini-2.5-flash"
-GEMINI_SENTIMENT_MODEL = "gemini-2.5-flash"
+# Gemini model identifiers with fallback cascade
+FALLBACK_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.0-flash",
+]
 
 
 def _get_client() -> genai.Client:
@@ -176,51 +180,55 @@ async def generate_analysis(
 
     prompt = template.format(**prompt_data)
 
-    try:
-        client = _get_client()
-        response = client.models.generate_content(
-            model=GEMINI_ANALYSIS_MODEL,
-            contents=prompt,
-        )
-
-        if not response.text:
-            return None
-
-        raw_text = response.text.strip()
-        # Extract JSON from response
-        if raw_text.startswith("```"):
-            raw_text = raw_text.split("```")[1]
-            if raw_text.startswith("json"):
-                raw_text = raw_text[4:]
-
-        parsed = json.loads(raw_text)
-
-        analysis = AIAnalysisBlock(
-            summary=parsed["summary"],
-            price_action=parsed["price_action"],
-            bull_case=parsed["bull_case"][:3],
-            bear_case=parsed["bear_case"][:3],
-            key_risks=parsed["key_risks"][:3],
-            outlook_rating=parsed["outlook_rating"],
-            outlook_rationale=parsed["outlook_rationale"],
-            generated_at=datetime.now(timezone.utc).isoformat(),
-            model=GEMINI_ANALYSIS_MODEL,
-        )
-
-        # Cache for 1 hour
-        if redis_client:
-            await cache_set(
-                redis_client,
-                cache_key,
-                analysis.model_dump(),
-                ttl=settings.cache_ttl_ai_sec,
+    client = _get_client()
+    for model_name in FALLBACK_MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
             )
 
-        return analysis
+            if not response.text:
+                continue
 
-    except Exception as e:
-        logger.error(f"AI analysis failed for {symbol}: {e}")
-        return None
+            raw_text = response.text.strip()
+            # Extract JSON from response
+            if raw_text.startswith("```"):
+                raw_text = raw_text.split("```")[1]
+                if raw_text.startswith("json"):
+                    raw_text = raw_text[4:]
+
+            parsed = json.loads(raw_text)
+
+            analysis = AIAnalysisBlock(
+                summary=parsed["summary"],
+                price_action=parsed["price_action"],
+                bull_case=parsed["bull_case"][:3],
+                bear_case=parsed["bear_case"][:3],
+                key_risks=parsed["key_risks"][:3],
+                outlook_rating=parsed["outlook_rating"],
+                outlook_rationale=parsed["outlook_rationale"],
+                generated_at=datetime.now(timezone.utc).isoformat(),
+                model=model_name,
+            )
+
+            # Cache for 1 hour
+            if redis_client:
+                await cache_set(
+                    redis_client,
+                    cache_key,
+                    analysis.model_dump(),
+                    ttl=settings.cache_ttl_ai_sec,
+                )
+
+            return analysis
+
+        except Exception as e:
+            logger.warning(f"AI analysis failed for {symbol} using {model_name}: {e}. Trying next model...")
+            continue
+            
+    logger.error(f"All fallback models failed for {symbol}.")
+    return None
 
 
 async def score_news_sentiment(
@@ -249,31 +257,38 @@ Headlines:
 
 Return ONLY the JSON array, no other text."""
 
-    try:
-        client = _get_client()
-        response = client.models.generate_content(
-            model=GEMINI_SENTIMENT_MODEL,
-            contents=prompt,
-        )
+    client = _get_client()
+    for model_name in FALLBACK_MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+            )
 
-        if not response.text:
+            if not response.text:
+                continue
+
+            raw_text = response.text.strip()
+            if raw_text.startswith("```"):
+                raw_text = raw_text.split("```")[1]
+                if raw_text.startswith("json"):
+                    raw_text = raw_text[4:]
+
+            scores = json.loads(raw_text)
+
+            for score_entry in scores:
+                idx = score_entry.get("index", 0) - 1
+                if 0 <= idx < len(news):
+                    news[idx].sentiment = score_entry.get("sentiment", "neutral")
+                    news[idx].sentiment_score = score_entry.get("score", 0.0)
+            
+            # Successfully scored, break out of fallback loop
             return news
 
-        raw_text = response.text.strip()
-        if raw_text.startswith("```"):
-            raw_text = raw_text.split("```")[1]
-            if raw_text.startswith("json"):
-                raw_text = raw_text[4:]
-
-        scores = json.loads(raw_text)
-
-        for score_entry in scores:
-            idx = score_entry.get("index", 0) - 1
-            if 0 <= idx < len(news):
-                news[idx].sentiment = score_entry.get("sentiment", "neutral")
-                news[idx].sentiment_score = score_entry.get("score", 0.0)
-
-    except Exception as e:
-        logger.warning(f"Sentiment scoring failed: {e}")
+        except Exception as e:
+            logger.warning(f"Sentiment scoring failed using {model_name}: {e}. Trying next model...")
+            continue
+            
+    logger.error("All fallback models failed for sentiment scoring.")
 
     return news
