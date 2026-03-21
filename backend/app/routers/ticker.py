@@ -51,8 +51,18 @@ async def get_ticker(
     # AI: sentiment scoring + analysis (only if ai=true)
     ai_analysis = None
     if ai:
-        # Score news sentiment with Gemini 2.5 Flash
-        news_items = await score_news_sentiment(news_items, redis_client=redis_client)
+        # Score news sentiment with Gemini 2.5 Flash (cache write-through to prevent 429s)
+        needs_scoring = any(n.sentiment is None for n in news_items)
+        if needs_scoring:
+            news_items = await score_news_sentiment(news_items, redis_client=redis_client)
+            if redis_client and news_items:
+                await cache_set(
+                    redis_client,
+                    get_cache_key("news", symbol),
+                    [item.model_dump() for item in news_items],
+                    ttl=settings.cache_ttl_news_sec,
+                )
+        
         # Generate AI analysis with Gemini 2.5 Flash
         ai_analysis = await generate_analysis(
             symbol, data, news_items, redis_client=redis_client
