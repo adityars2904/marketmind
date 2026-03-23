@@ -38,6 +38,7 @@ export default function PeerComparisonTable({ peers, currentSymbol }: Props) {
               <th className="text-right px-4 py-2 font-medium text-[var(--muted)]">Rev Growth</th>
               <th className="text-right px-4 py-2 font-medium text-[var(--muted)]">Margin</th>
               <th className="text-right px-4 py-2 font-medium text-[var(--muted)]">Rating</th>
+              <th className="text-right px-4 py-2 font-medium text-[var(--muted)]"></th>
             </tr>
           </thead>
           <tbody>
@@ -72,6 +73,16 @@ export default function PeerComparisonTable({ peers, currentSymbol }: Props) {
                   </td>
                   <td className="text-right px-4 py-3 capitalize">
                     {peer.analyst_rating?.replace(/_/g, " ") || "—"}
+                  </td>
+                  <td className="text-right px-4 py-3">
+                    {!isCurrentTicker && currentSymbol && (
+                      <Link
+                        href={`/compare?t1=${currentSymbol}&t2=${peer.symbol}`}
+                        className="text-[10px] px-2.5 py-1 rounded-full bg-[var(--accent)]/10 text-[var(--accent)] hover:bg-[var(--accent)]/20 transition-colors font-medium"
+                      >
+                        Compare
+                      </Link>
+                    )}
                   </td>
                 </tr>
               );

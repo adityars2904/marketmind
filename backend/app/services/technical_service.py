@@ -90,3 +90,55 @@ def _series_to_list(s: Optional[pd.Series], length: int) -> list[Optional[float]
     if len(lst) < length:
         return [None] * (length - len(lst)) + lst
     return lst
+
+
+def compute_seasonality(df: pd.DataFrame) -> list[dict]:
+    """Compute mean monthly return for Seasonality chart."""
+    if df.empty or len(df) < 5:
+        return []
+    
+    df_calc = df.copy()
+    if not isinstance(df_calc.index, pd.DatetimeIndex):
+        try:
+            df_calc.index = pd.to_datetime(df_calc.index, utc=True)
+        except Exception:
+            return []
+            
+    df_calc['Return'] = df_calc['Close'].pct_change()
+    
+    # Group by month and calculate sum of daily returns for each calendar month (proxy for monthly return)
+    # Then average those monthly sums across all years.
+    try:
+        monthly_returns = df_calc['Return'].groupby([df_calc.index.year, df_calc.index.month]).sum()
+        seasonality = monthly_returns.groupby(monthly_returns.index.get_level_values(1)).mean()
+        
+        import calendar
+        result = []
+        for month_num, avg_ret in seasonality.items():
+            month_abbr = calendar.month_abbr[int(month_num)]
+            result.append({"month": month_abbr, "avg_return": float(avg_ret)})
+        return result
+    except Exception as e:
+        logger.debug(f"Seasonality computation failed: {e}")
+        return []
+
+
+def compute_drawdown(df: pd.DataFrame) -> list[dict]:
+    """Compute underwater drawdown series."""
+    if df.empty:
+        return []
+    
+    df_calc = df.copy()
+    try:
+        df_calc['Peak'] = df_calc['Close'].cummax()
+        df_calc['Drawdown'] = (df_calc['Close'] - df_calc['Peak']) / df_calc['Peak']
+        
+        result = []
+        for ts, row in df_calc.iterrows():
+            date_str = ts.isoformat() if hasattr(ts, "isoformat") else str(ts)
+            result.append({"timestamp": date_str, "value": round(float(row['Drawdown']), 4)})
+            
+        return result
+    except Exception as e:
+        logger.debug(f"Drawdown computation failed: {e}")
+        return []

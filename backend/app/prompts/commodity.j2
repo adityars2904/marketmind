@@ -1,0 +1,21 @@
+Analyze {{ symbol }} ({{ name }}), a commodity.
+
+Current Price: {{ price }} | Change: {{ change_pct }}%
+52W High: {{ high_52w }} | 52W Low: {{ low_52w }}
+
+Recent Headlines:
+{{ headlines }}
+
+Provide a JSON response with exactly this structure. EVERY field must be present. If genuinely not applicable, use "N/A — not applicable for this asset class" rather than null.
+{
+  "summary": "2-3 sentence market overview",
+  "price_action": "1-2 sentence price action analysis",
+  "bull_case": ["point 1", "point 2", "point 3"],
+  "bear_case": ["point 1", "point 2", "point 3"],
+  "key_risks": ["risk 1", "risk 2", "risk 3"],
+  "investment_thesis": "1-2 sentence investment thesis",
+  "valuation_commentary": "N/A — not applicable for this asset class",
+  "catalysts": ["catalyst 1", "catalyst 2"],
+  "outlook_rating": "Strong Buy|Buy|Neutral|Sell|Strong Sell",
+  "outlook_rationale": "1-2 sentence justification"
+}

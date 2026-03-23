@@ -30,8 +30,11 @@ export default function Navbar() {
               <Link href="/" className="hover:text-[var(--foreground)] transition-colors font-bold text-[var(--foreground)]">
                 Home
               </Link>
-              <Link href="/" className="hover:text-[var(--foreground)] transition-colors">
-                Market
+              <Link href="/markets" className="hover:text-[var(--foreground)] transition-colors">
+                Live Markets
+              </Link>
+              <Link href="/compare" className="hover:text-[var(--foreground)] transition-colors">
+                Compare
               </Link>
               <Link href="/screener" className="hover:text-[var(--foreground)] transition-colors">
                 Screener

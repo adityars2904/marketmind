@@ -5,6 +5,7 @@
  */
 import type { MarketIndexItem } from "@/lib/types";
 import { formatCurrency, formatPercent } from "@/lib/formatters";
+import Link from "next/link";
 
 interface Props {
   items: MarketIndexItem[];
@@ -21,16 +22,17 @@ export default function CommodityStrip({ items, title }: Props) {
         {items.map((item) => {
           const isPositive = (item.change_pct ?? 0) >= 0;
           return (
-            <div
-              key={item.symbol}
-              className="flex-shrink-0 border border-[var(--border)] rounded-lg px-4 py-3 min-w-[140px]"
-            >
-              <p className="text-xs text-[var(--muted)]">{item.name}</p>
-              <p className="font-semibold mt-0.5">{formatCurrency(item.price)}</p>
-              <p className={`text-xs font-medium ${isPositive ? "text-emerald-500" : "text-red-500"}`}>
-                {formatPercent(item.change_pct)}
-              </p>
-            </div>
+            <Link key={item.symbol} href={`/ticker/${item.symbol}`} className="block">
+              <div
+                className="flex-shrink-0 border border-[var(--border)] hover:bg-[#161b22] hover:border-[#00d26a] cursor-pointer transition-all rounded-lg px-4 py-3 min-w-[140px]"
+              >
+                <p className="text-xs text-[var(--muted)]">{item.name}</p>
+                <p className="font-semibold mt-0.5">{formatCurrency(item.price)}</p>
+                <p className={`text-xs font-medium ${isPositive ? "text-emerald-500" : "text-red-500"}`}>
+                  {formatPercent(item.change_pct)}
+                </p>
+              </div>
+            </Link>
           );
         })}
       </div>

@@ -25,14 +25,14 @@ async def get_ticker(
     symbol: str,
     range: str = Query(default="1y", regex="^(1d|1wk|1mo|3mo|6mo|1y|5y|max)$"),
     ai: bool = Query(default=True),
-    refresh: bool = Query(default=False),
+    refresh_report: bool = Query(default=False),
     redis_client: aioredis.Redis = Depends(get_redis),
 ) -> TickerResponse:
     settings = get_settings()
     cache_key = get_cache_key("ticker", symbol.upper(), range)
 
     # Check Redis cache (skip for long ranges — they use Postgres only)
-    if not refresh and not is_long_range(range):
+    if not refresh_report and not is_long_range(range):
         cached = await cache_get(redis_client, cache_key)
         if cached:
             logger.info(f"Cache HIT for {symbol} range={range}")
@@ -46,10 +46,10 @@ async def get_ticker(
         raise HTTPException(status_code=404, detail=f"Ticker {symbol} not found")
 
     # Fetch news separately via news_service (with its own 30m cache)
-    news_items = await fetch_news(symbol, redis_client=redis_client, refresh=refresh)
+    news_items = await fetch_news(symbol, redis_client=redis_client, refresh=refresh_report)
 
     # AI: sentiment scoring + analysis (only if ai=true)
-    ai_analysis = None
+    analyst_report = None
     if ai:
         # Score news sentiment with Gemini 2.5 Flash (cache write-through to prevent 429s)
         needs_scoring = any(n.sentiment is None for n in news_items)
@@ -64,8 +64,8 @@ async def get_ticker(
                 )
         
         # Generate AI analysis with Gemini 2.5 Flash
-        ai_analysis = await generate_analysis(
-            symbol, data, news_items, redis_client=redis_client
+        analyst_report = await generate_analysis(
+            symbol, data, news_items, redis_client=redis_client, refresh=refresh_report
         )
 
     # Build response
@@ -86,7 +86,7 @@ async def get_ticker(
         ohlcv=data["ohlcv"],
         news=news_items,
         peers=None,  # Fetched by separate /peers endpoint
-        ai_analysis=ai_analysis,
+        analyst_report=analyst_report,
         meta=meta,
     )
 

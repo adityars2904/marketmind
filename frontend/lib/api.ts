@@ -38,9 +38,9 @@ export function fetchTicker(
   symbol: string,
   range: TimeRange = "1y",
   ai = true,
-  refresh = false
+  refresh_report = false
 ): Promise<TickerResponse> {
-  const params = new URLSearchParams({ range, ai: String(ai), refresh: String(refresh) });
+  const params = new URLSearchParams({ range, ai: String(ai), refresh_report: String(refresh_report) });
   return apiFetch<TickerResponse>(`/ticker/${encodeURIComponent(symbol)}?${params}`);
 }
 

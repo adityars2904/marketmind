@@ -15,6 +15,7 @@ const DEFAULTS: UserSettings = {
   default_indicators: [],
   watchlist_view: "table",
   currency_display: "local",
+  default_report_section: "thesis",
 };
 
 interface SettingsState extends UserSettings {

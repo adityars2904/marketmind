@@ -65,7 +65,7 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 # Router registration — all routers prefixed /api/v1
 # ---------------------------------------------------------------------------
-from app.routers import health, ticker, peers, search, screener, watchlist, market  # noqa: E402
+from app.routers import health, ticker, peers, search, screener, watchlist, market, analysis  # noqa: E402
 from app.routers import settings as settings_router  # noqa: E402
 
 app.include_router(health.router, prefix="/api/v1", tags=["health"])
@@ -76,3 +76,4 @@ app.include_router(screener.router, prefix="/api/v1", tags=["screener"])
 app.include_router(watchlist.router, prefix="/api/v1", tags=["watchlist"])
 app.include_router(market.router, prefix="/api/v1", tags=["market"])
 app.include_router(settings_router.router, prefix="/api/v1", tags=["settings"])
+app.include_router(analysis.router, prefix="/api", tags=["analysis"])

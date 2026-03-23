@@ -17,6 +17,21 @@ export interface QuoteBlock {
   timestamp: string;
 }
 
+export interface FinancialDataPoint {
+  label: string;
+  value: number;
+}
+
+export interface SeasonalityDataPoint {
+  month: string;
+  avg_return: number;
+}
+
+export interface DrawdownDataPoint {
+  timestamp: string;
+  value: number;
+}
+
 export interface FundamentalsBlock {
   pe_ratio: number | null;
   forward_pe: number | null;
@@ -55,6 +70,8 @@ export interface FundamentalsBlock {
   description: string | null;
   website: string | null;
   country: string | null;
+  annual_revenue: FinancialDataPoint[] | null;
+  annual_net_income: FinancialDataPoint[] | null;
 }
 
 export interface Candle {
@@ -84,6 +101,8 @@ export interface OHLCVBlock {
   interval: string;
   candles: Candle[];
   indicators: Indicators;
+  seasonality: SeasonalityDataPoint[] | null;
+  drawdown_series: DrawdownDataPoint[] | null;
 }
 
 export interface NewsItem {
@@ -107,12 +126,15 @@ export interface PeerItem {
   analyst_rating: string | null;
 }
 
-export interface AIAnalysisBlock {
+export interface AnalystReportBlock {
   summary: string;
   price_action: string;
   bull_case: string[];
   bear_case: string[];
   key_risks: string[];
+  investment_thesis: string;
+  valuation_commentary: string;
+  catalysts: string[];
   outlook_rating: "Strong Buy" | "Buy" | "Neutral" | "Sell" | "Strong Sell";
   outlook_rationale: string;
   generated_at: string;
@@ -136,7 +158,7 @@ export interface TickerResponse {
   ohlcv: OHLCVBlock;
   news: NewsItem[];
   peers: PeerItem[] | null;
-  ai_analysis: AIAnalysisBlock | null;
+  analyst_report: AnalystReportBlock | null;
   meta: MetaBlock;
 }
 
@@ -147,6 +169,7 @@ export interface UserSettings {
   default_indicators: string[];
   watchlist_view: "table" | "cards";
   currency_display: "local" | "usd";
+  default_report_section: string;
 }
 
 export interface SearchResult {

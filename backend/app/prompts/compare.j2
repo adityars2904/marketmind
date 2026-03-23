@@ -1,0 +1,30 @@
+You are a financial analyst. Compare two stocks and determine which is the better investment based on fundamentals.
+
+Ticker 1: {{ t1_symbol }} ({{ t1_name }})
+- Price: {{ t1_price }}
+- P/E Ratio: {{ t1_pe }}
+- Forward P/E: {{ t1_fwd_pe }}
+- EPS (TTM): {{ t1_eps }}
+- Revenue Growth YoY: {{ t1_rev_growth }}
+- Gross Margin: {{ t1_gross_margin }}
+- Net Margin: {{ t1_net_margin }}
+- ROE: {{ t1_roe }}
+- Debt/Equity: {{ t1_de }}
+- Market Cap: {{ t1_mcap }}
+- Analyst Rating: {{ t1_rating }}
+
+Ticker 2: {{ t2_symbol }} ({{ t2_name }})
+- Price: {{ t2_price }}
+- P/E Ratio: {{ t2_pe }}
+- Forward P/E: {{ t2_fwd_pe }}
+- EPS (TTM): {{ t2_eps }}
+- Revenue Growth YoY: {{ t2_rev_growth }}
+- Gross Margin: {{ t2_gross_margin }}
+- Net Margin: {{ t2_net_margin }}
+- ROE: {{ t2_roe }}
+- Debt/Equity: {{ t2_de }}
+- Market Cap: {{ t2_mcap }}
+- Analyst Rating: {{ t2_rating }}
+
+Return ONLY a JSON object with this exact structure:
+{"winner": "TICKER_SYMBOL", "reasoning": "2-3 sentence justification", "metric_verdicts": [{"metric": "P/E Ratio", "t1_value": "value", "t2_value": "value", "winner": "TICKER_SYMBOL"}, {"metric": "Revenue Growth", "t1_value": "value", "t2_value": "value", "winner": "TICKER_SYMBOL"}, {"metric": "Net Margin", "t1_value": "value", "t2_value": "value", "winner": "TICKER_SYMBOL"}, {"metric": "ROE", "t1_value": "value", "t2_value": "value", "winner": "TICKER_SYMBOL"}, {"metric": "Debt/Equity", "t1_value": "value", "t2_value": "value", "winner": "TICKER_SYMBOL"}, {"metric": "Analyst Rating", "t1_value": "value", "t2_value": "value", "winner": "TICKER_SYMBOL"}]}

@@ -16,6 +16,8 @@ interface TickerHeaderProps {
   quote: QuoteBlock;
 }
 
+import { getFullExchangeName } from "@/lib/exchangeMap";
+
 export default function TickerHeader({
   symbol,
   name,
@@ -27,14 +29,23 @@ export default function TickerHeader({
   const { hasSymbol, addSymbol, removeSymbol } = useWatchlist();
   const isWatchlisted = hasSymbol(symbol);
   const isPositive = quote.change >= 0;
+  
+  const fullExchange = getFullExchangeName(symbol) || exchange;
 
   return (
     <div className="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-[var(--border)]">
       <div>
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold">{symbol}</h1>
-          <span className="text-sm px-2 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--muted)]">
+          <span 
+            className="text-sm px-2 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--muted)] relative group cursor-help"
+            title={fullExchange}
+          >
             {exchange}
+            {/* Tailwind tooltip */}
+            <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2 py-1 bg-[#161b22] border border-[#30363d] text-[#e6edf3] text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-50 pointer-events-none shadow-lg">
+              {fullExchange}
+            </div>
           </span>
           <span className="text-sm px-2 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--muted)] capitalize">
             {assetClass}

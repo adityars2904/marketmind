@@ -3,10 +3,12 @@
 /**
  * ChartPanel — Container for the chart and its controls.
  */
+import { useState, useEffect } from "react";
 import { TickerResponse, TimeRange } from "@/lib/types";
 import { useSettings } from "@/store/settingsStore";
 import LightweightChart from "./LightweightChart";
 import TimeRangeSelector from "./TimeRangeSelector";
+import IndicatorOverlay from "./IndicatorOverlay";
 
 interface ChartPanelProps {
   data: TickerResponse;
@@ -21,12 +23,32 @@ export default function ChartPanel({
   onRangeChange,
   loading,
 }: ChartPanelProps) {
-  const selectedIndicators = useSettings((s) => s.default_indicators);
+  const defaultIndicators = useSettings((s) => s.default_indicators);
+  const [activeIndicators, setActiveIndicators] = useState<string[]>([]);
+
+  // Initialize on mount
+  useEffect(() => {
+    setActiveIndicators(defaultIndicators);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleIndicator = (ind: string) => {
+    setActiveIndicators((prev) =>
+      prev.includes(ind) ? prev.filter((i) => i !== ind) : [...prev, ind]
+    );
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <TimeRangeSelector selected={range} onSelect={onRangeChange} />
+        <div className="flex items-center gap-3">
+          <TimeRangeSelector selected={range} onSelect={onRangeChange} />
+          <IndicatorOverlay 
+            available={["rsi", "macd", "bb", "ema_50", "ema_200", "vwap"]} 
+            selected={activeIndicators} 
+            onToggle={toggleIndicator} 
+          />
+        </div>
         <div className="flex items-center gap-3">
           {data.meta.cache_hit && (
             <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
@@ -43,7 +65,7 @@ export default function ChartPanel({
         <LightweightChart 
           candles={data.ohlcv.candles} 
           indicators={data.ohlcv.indicators} 
-          selectedIndicators={selectedIndicators} 
+          selectedIndicators={activeIndicators} 
         />
         
         {loading && (

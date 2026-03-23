@@ -42,8 +42,8 @@ export default function IndexTile({ item }: Props) {
   const isPositive = (item.change_pct ?? 0) >= 0;
 
   return (
-    <Link href={`/ticker/${item.symbol}`} className="block">
-      <div className="border border-[var(--border)] rounded-xl p-4 hover:bg-[var(--surface-alt)] transition-colors h-full">
+    <Link href={`/ticker/${item.symbol}`} className="block h-full">
+      <div className="border border-[var(--border)] rounded-xl p-4 hover:bg-[#161b22] hover:border-[#00d26a] cursor-pointer transition-all h-full">
         <div className="flex items-start justify-between">
           <div>
             <p className="text-xs text-[var(--muted)]">{item.name}</p>

@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    JSON,
 )
 from sqlalchemy.orm import DeclarativeBase
 
@@ -73,4 +74,19 @@ class NewsCache(Base):
 
     __table_args__ = (
         Index("ix_news_cache_symbol_fetched", "symbol", "fetched_at"),
+    )
+
+
+class FundamentalsCache(Base):
+    __tablename__ = "fundamentals_cache"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    symbol = Column(String(32), nullable=False)
+    data = Column(JSON, nullable=False)
+    source = Column(String(50), nullable=True)
+    fetched_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("symbol", name="uq_fundamentals_symbol"),
+        Index("ix_fundamentals_cache_symbol_fetched", "symbol", "fetched_at", postgresql_using="btree"),
     )

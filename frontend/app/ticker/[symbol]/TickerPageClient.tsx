@@ -10,7 +10,7 @@ import ChartPanel from "@/components/chart/ChartPanel";
 import TickerHeader from "@/components/ticker/TickerHeader";
 import FundamentalsPanel from "@/components/ticker/FundamentalsPanel";
 import NewsPanel from "@/components/ticker/NewsPanel";
-import AIAnalysisPanel from "@/components/ticker/AIAnalysisPanel";
+import AnalystReportPanel from "@/components/ticker/AnalystReportPanel";
 import PeerComparisonTable from "@/components/ticker/PeerComparisonTable";
 import { fetchTicker, fetchPeers } from "@/lib/api";
 import { useSettings } from "@/store/settingsStore";
@@ -92,16 +92,21 @@ export default function TickerPageClient({ data: initialData }: TickerPageClient
         />
 
         {/* AI Analysis */}
-        <AIAnalysisPanel
-          analysis={data.ai_analysis}
-          onRefresh={handleAIRefresh}
-        />
+        {data.analyst_report && (
+          <AnalystReportPanel
+            report={data.analyst_report}
+            ticker={data}
+            onRefresh={handleAIRefresh}
+            isRefreshing={loading}
+          />
+        )}
 
         {/* Bottom grid: Fundamentals + News side by side */}
         <div className={`grid grid-cols-1 ${data.fundamentals ? "lg:grid-cols-2" : ""} gap-6`}>
           {data.fundamentals && (
             <FundamentalsPanel
               fundamentals={data.fundamentals}
+              ohlcv={data.ohlcv}
               currency={data.currency}
             />
           )}

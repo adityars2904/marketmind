@@ -145,8 +145,18 @@ export default function LightweightChart({ candles, indicators, selectedIndicato
     // Manage indicators sync
     const chart = chartRef.current;
     if (chart && indicators) {
+      
+      // Expand composite keys for MACD and BB
+      const expandedKeys = new Set<string>();
+      selectedIndicators.forEach(key => {
+        if (key === 'macd') { expandedKeys.add('macd_line'); expandedKeys.add('macd_signal'); }
+        else if (key === 'bb') { expandedKeys.add('bb_upper'); expandedKeys.add('bb_mid'); expandedKeys.add('bb_lower'); }
+        else { expandedKeys.add(key); }
+      });
+      const activeKeys = Array.from(expandedKeys);
+
       // Create missing series
-      selectedIndicators.forEach((key) => {
+      activeKeys.forEach((key) => {
         if (!indicatorSeriesMap.current[key]) {
           indicatorSeriesMap.current[key] = chart.addLineSeries({
             color: INDICATOR_COLORS[key] || "#888888",
@@ -158,14 +168,14 @@ export default function LightweightChart({ candles, indicators, selectedIndicato
       
       // Remove unselected series
       Object.keys(indicatorSeriesMap.current).forEach((key) => {
-        if (!selectedIndicators.includes(key)) {
+        if (!activeKeys.includes(key)) {
           chart.removeSeries(indicatorSeriesMap.current[key]);
           delete indicatorSeriesMap.current[key];
         }
       });
       
       // Apply data to active series
-      selectedIndicators.forEach((key) => {
+      activeKeys.forEach((key) => {
         const series = indicatorSeriesMap.current[key];
         // For MACD and BB we map multiple keys
         // To simplify, we expand composite keys if needed or map directly.

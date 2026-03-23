@@ -25,6 +25,18 @@ class QuoteBlock(BaseModel):
     market_state: str  # PRE | REGULAR | POST | CLOSED
     timestamp: str  # ISO8601
 
+class FinancialDataPoint(BaseModel):
+    label: str
+    value: float
+
+class SeasonalityDataPoint(BaseModel):
+    month: str
+    avg_return: float
+
+class DrawdownDataPoint(BaseModel):
+    timestamp: str
+    value: float
+
 
 class FundamentalsBlock(BaseModel):
     pe_ratio: Optional[float] = None
@@ -64,6 +76,8 @@ class FundamentalsBlock(BaseModel):
     description: Optional[str] = None  # max 500 chars
     website: Optional[str] = None
     country: Optional[str] = None
+    annual_revenue: Optional[list[FinancialDataPoint]] = None
+    annual_net_income: Optional[list[FinancialDataPoint]] = None
 
 
 class Candle(BaseModel):
@@ -93,6 +107,8 @@ class OHLCVBlock(BaseModel):
     interval: str
     candles: list[Candle]
     indicators: Indicators
+    seasonality: Optional[list[SeasonalityDataPoint]] = None
+    drawdown_series: Optional[list[DrawdownDataPoint]] = None
 
 
 class NewsItem(BaseModel):
@@ -116,12 +132,15 @@ class PeerItem(BaseModel):
     analyst_rating: Optional[str] = None
 
 
-class AIAnalysisBlock(BaseModel):
+class AnalystReportBlock(BaseModel):
     summary: str
     price_action: str
     bull_case: list[str]  # exactly 3 items
     bear_case: list[str]  # exactly 3 items
     key_risks: list[str]  # 2-3 items
+    investment_thesis: str
+    valuation_commentary: str
+    catalysts: list[str]
     outlook_rating: str  # Strong Buy | Buy | Neutral | Sell | Strong Sell
     outlook_rationale: str
     generated_at: str  # ISO8601
@@ -148,7 +167,7 @@ class TickerResponse(BaseModel):
     ohlcv: OHLCVBlock
     news: list[NewsItem]
     peers: Optional[list[PeerItem]] = None
-    ai_analysis: Optional[AIAnalysisBlock] = None
+    analyst_report: Optional[AnalystReportBlock] = None
     meta: MetaBlock
 
 
@@ -162,6 +181,7 @@ class UserSettings(BaseModel):
     default_indicators: list[str] = Field(default_factory=list)
     watchlist_view: str = "table"  # table | cards
     currency_display: str = "local"  # local | usd
+    default_report_section: str = "thesis"  # thesis | valuation | risks | catalysts
 
 
 class UserSettingsUpdate(BaseModel):

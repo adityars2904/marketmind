@@ -18,7 +18,7 @@ from app.models.schemas import (
     OHLCVBlock,
     QuoteBlock,
 )
-from app.services.technical_service import compute_indicators
+from app.services.technical_service import compute_indicators, compute_seasonality, compute_drawdown
 from app.dependencies import get_db_session
 
 logger = logging.getLogger("marketmind.data_service")
@@ -104,7 +104,7 @@ def _build_quote(info: dict, hist: pd.DataFrame) -> QuoteBlock:
     )
 
 
-def _build_fundamentals(info: dict) -> FundamentalsBlock | None:
+def _build_fundamentals(info: dict, financials: dict | None = None) -> FundamentalsBlock | None:
     """Build FundamentalsBlock from yfinance info dict. Returns None for non-equity types."""
     quote_type = _safe_get(info, "quoteType", "")
     if quote_type in ("CRYPTOCURRENCY", "CURRENCY"):
@@ -152,6 +152,8 @@ def _build_fundamentals(info: dict) -> FundamentalsBlock | None:
         description=description,
         website=_safe_get(info, "website"),
         country=_safe_get(info, "country"),
+        annual_revenue=financials.get("revenue") if financials else None,
+        annual_net_income=financials.get("net_income") if financials else None,
     )
 
 
@@ -172,12 +174,16 @@ def _build_ohlcv(hist: pd.DataFrame, range_key: str, interval: str) -> OHLCVBloc
 
     # Compute technical indicators from the raw DataFrame
     indicators = compute_indicators(hist, interval=interval)
+    seasonality = compute_seasonality(hist)
+    drawdown_series = compute_drawdown(hist)
 
     return OHLCVBlock(
         range=range_key,
         interval=interval,
         candles=candles,
         indicators=indicators,
+        seasonality=seasonality,
+        drawdown_series=drawdown_series,
     )
 
 
@@ -241,6 +247,45 @@ def _sync_fetch_history(symbol: str, period: str, interval: str) -> pd.DataFrame
     return ticker.history(period=period, interval=interval)
 
 
+def _sync_fetch_financials(symbol: str) -> dict[str, list]:
+    """Fetch annual financials (revenue, net income) using yfinance."""
+    try:
+        ticker = yf.Ticker(symbol)
+        df = ticker.financials
+        if df is None or df.empty:
+            return {"revenue": [], "net_income": []}
+            
+        revenue = []
+        net_income = []
+        
+        df_cols = list(df.columns)[::-1]
+        df_cols = df_cols[-4:]
+        
+        rev_row = None
+        for row in ["Total Revenue", "Operating Revenue"]:
+            if row in df.index:
+                rev_row = df.loc[row]
+                break
+                
+        ni_row = None
+        for row in ["Net Income", "Net Income Common Stockholders", "Net Income From Continuing And Discontinued Operation"]:
+            if row in df.index:
+                ni_row = df.loc[row]
+                break
+                
+        for col in df_cols:
+            year_str = str(col.year) if hasattr(col, "year") else str(col)[:4]
+            if rev_row is not None and pd.notna(rev_row[col]):
+                revenue.append({"label": year_str, "value": float(rev_row[col])})
+            if ni_row is not None and pd.notna(ni_row[col]):
+                net_income.append({"label": year_str, "value": float(ni_row[col])})
+                
+        return {"revenue": revenue, "net_income": net_income}
+    except Exception as e:
+        logger.warning(f"Failed to fetch financials for {symbol}: {e}")
+        return {"revenue": [], "net_income": []}
+
+
 # ---------------------------------------------------------------------------
 # Async public API — uses asyncio.gather() for parallel yfinance calls
 # ---------------------------------------------------------------------------
@@ -259,13 +304,15 @@ async def fetch_ticker_data(
     results = await asyncio.gather(
         asyncio.to_thread(_sync_fetch_info, symbol),
         asyncio.to_thread(_sync_fetch_history, symbol, params["period"], params["interval"]),
+        asyncio.to_thread(_sync_fetch_financials, symbol),
         return_exceptions=True,
     )
 
-    info_res, hist_res = results
+    info_res, hist_res, fin_res = results
     
     info = info_res if not isinstance(info_res, Exception) else {}
     hist = hist_res if not isinstance(hist_res, Exception) else pd.DataFrame()
+    fin = fin_res if not isinstance(fin_res, Exception) else {}
     
     if isinstance(info_res, Exception):
         logger.warning(f"yfinance info fetch failed for {symbol}: {info_res}")
@@ -281,7 +328,7 @@ async def fetch_ticker_data(
 
     # Build response blocks
     quote = _build_quote(info, hist)
-    fundamentals = _build_fundamentals(info)
+    fundamentals = _build_fundamentals(info, fin)
     ohlcv = _build_ohlcv(hist, range_key, params["interval"])
 
     # Write-through to PostgreSQL for daily-interval data (non-blocking)
@@ -299,4 +346,150 @@ async def fetch_ticker_data(
         "fundamentals": fundamentals,
         "ohlcv": ohlcv,
     }
+
+
+# ---------------------------------------------------------------------------
+# 4-Tier Fundamentals Waterfall + Postgres Cache
+# ---------------------------------------------------------------------------
+async def _check_fundamentals_cache(symbol: str) -> dict | None:
+    """Check fundamentals_cache for a fresh row (< 30 days old)."""
+    try:
+        async with get_db_session() as session:
+            row = await session.execute(
+                text(
+                    """SELECT data, fetched_at FROM fundamentals_cache
+                       WHERE symbol = :symbol
+                         AND fetched_at > NOW() - INTERVAL '30 days'"""
+                ),
+                {"symbol": symbol.upper()},
+            )
+            result = row.fetchone()
+            if result:
+                logger.debug(f"Fundamentals cache HIT for {symbol}")
+                return result[0]
+    except Exception as e:
+        logger.warning(f"Fundamentals cache check failed for {symbol}: {e}")
+    return None
+
+
+async def _upsert_fundamentals_cache(symbol: str, data: dict, source: str) -> None:
+    """Upsert into fundamentals_cache using ON CONFLICT."""
+    try:
+        async with get_db_session() as session:
+            await session.execute(
+                text(
+                    """INSERT INTO fundamentals_cache (symbol, data, source, fetched_at)
+                       VALUES (:symbol, cast(:data as jsonb), :source, NOW())
+                       ON CONFLICT (symbol) DO UPDATE SET
+                           data = EXCLUDED.data,
+                           source = EXCLUDED.source,
+                           fetched_at = NOW()"""
+                ),
+                {"symbol": symbol.upper(), "data": str(data).replace("'", '"'), "source": source},
+            )
+            await session.commit()
+            logger.debug(f"Fundamentals cached for {symbol} via {source}")
+    except Exception as e:
+        logger.warning(f"Fundamentals cache upsert failed for {symbol}: {e}")
+
+
+def _sync_fetch_yahooquery(symbol: str) -> dict:
+    """Fetch fundamentals via yahooquery — first fallback."""
+    from yahooquery import Ticker as YQTicker
+    t = YQTicker(symbol)
+    profile = t.asset_profile.get(symbol, {})
+    stats = t.key_stats.get(symbol, {})
+    if isinstance(profile, str) or isinstance(stats, str):
+        return {}
+    return {**profile, **stats}
+
+
+async def _fetch_fmp(symbol: str) -> dict:
+    """Fetch fundamentals from Financial Modeling Prep — second fallback."""
+    import httpx
+    from app.config import get_settings
+    settings = get_settings()
+    if not settings.fmp_api_key:
+        return {}
+    base = "https://financialmodelingprep.com/api/v3"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            profile_res = await client.get(f"{base}/profile/{symbol}", params={"apikey": settings.fmp_api_key})
+            metrics_res = await client.get(f"{base}/key-metrics-ttm/{symbol}", params={"apikey": settings.fmp_api_key})
+            profile = profile_res.json()
+            metrics = metrics_res.json()
+            data = {}
+            if isinstance(profile, list) and profile:
+                data.update(profile[0])
+            if isinstance(metrics, list) and metrics:
+                data.update(metrics[0])
+            return data
+    except Exception as e:
+        logger.warning(f"FMP fetch failed for {symbol}: {e}")
+        return {}
+
+
+async def _scrape_yahoo_fallback(symbol: str) -> dict:
+    """Raw HTML scraping for EPS/PE — last resort fallback."""
+    import httpx
+    import re
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            res = await client.get(
+                f"https://finance.yahoo.com/quote/{symbol}/",
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            html = res.text
+            data = {}
+            pe_match = re.search(r'"trailingPE":\{"raw":([\d.]+)', html)
+            if pe_match:
+                data["trailingPE"] = float(pe_match.group(1))
+            eps_match = re.search(r'"trailingEps":\{"raw":([\d.-]+)', html)
+            if eps_match:
+                data["trailingEps"] = float(eps_match.group(1))
+            return data
+    except Exception as e:
+        logger.warning(f"Yahoo HTML scrape failed for {symbol}: {e}")
+        return {}
+
+
+async def fetch_fundamentals_waterfall(symbol: str) -> dict:
+    """4-tier waterfall: Cache → yfinance → yahooquery → FMP → HTML scraper."""
+    # Tier 0: Check cache
+    cached = await _check_fundamentals_cache(symbol)
+    if cached:
+        return cached
+
+    # Tier 1: yfinance
+    try:
+        info = await asyncio.to_thread(_sync_fetch_info, symbol)
+        if info and info.get("trailingPE") is not None:
+            await _upsert_fundamentals_cache(symbol, info, "yfinance")
+            return info
+    except Exception:
+        pass
+
+    # Tier 2: yahooquery
+    try:
+        yq_data = await asyncio.to_thread(_sync_fetch_yahooquery, symbol)
+        if yq_data:
+            await _upsert_fundamentals_cache(symbol, yq_data, "yahooquery")
+            return yq_data
+    except Exception:
+        pass
+
+    # Tier 3: FMP
+    fmp_data = await _fetch_fmp(symbol)
+    if fmp_data:
+        await _upsert_fundamentals_cache(symbol, fmp_data, "fmp")
+        return fmp_data
+
+    # Tier 4: HTML scrape
+    scrape_data = await _scrape_yahoo_fallback(symbol)
+    if scrape_data:
+        await _upsert_fundamentals_cache(symbol, scrape_data, "html_scrape")
+        return scrape_data
+
+    return {}
+
 

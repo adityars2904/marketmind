@@ -4,10 +4,11 @@
  * FundamentalsPanel — 5-tab panel for Valuation, Profitability, Growth, Balance Sheet, Analyst.
  */
 import { useState } from "react";
-import type { FundamentalsBlock } from "@/lib/types";
+import type { FundamentalsBlock, OHLCVBlock } from "@/lib/types";
 import { formatRatio, formatPercent, formatCurrency, formatLargeNumber } from "@/lib/formatters";
+import FinancialChartsPanel from "./FinancialChartsPanel";
 
-type TabId = "valuation" | "profitability" | "growth" | "balance" | "analyst";
+type TabId = "valuation" | "profitability" | "growth" | "balance" | "analyst" | "financials";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "valuation", label: "Valuation" },
@@ -15,10 +16,12 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "growth", label: "Growth" },
   { id: "balance", label: "Balance Sheet" },
   { id: "analyst", label: "Analyst" },
+  { id: "financials", label: "Financials" },
 ];
 
 interface Props {
   fundamentals: FundamentalsBlock;
+  ohlcv?: OHLCVBlock;
   currency?: string;
 }
 
@@ -31,7 +34,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   );
 }
 
-export default function FundamentalsPanel({ fundamentals: f, currency = "USD" }: Props) {
+export default function FundamentalsPanel({ fundamentals: f, ohlcv, currency = "USD" }: Props) {
   const [activeTab, setActiveTab] = useState<TabId>("valuation");
 
   const panels: Record<TabId, React.ReactNode> = {
@@ -87,6 +90,15 @@ export default function FundamentalsPanel({ fundamentals: f, currency = "USD" }:
         <Metric label="Target (Low)" value={formatCurrency(f.target_price_low, currency)} />
         <Metric label="Next Earnings" value={f.next_earnings_date || "—"} />
       </div>
+    ),
+    financials: (
+      <FinancialChartsPanel
+        revenue={f.annual_revenue || null}
+        netIncome={f.annual_net_income || null}
+        seasonality={ohlcv?.seasonality || null}
+        drawdown={ohlcv?.drawdown_series || null}
+        currency={currency}
+      />
     ),
   };
 

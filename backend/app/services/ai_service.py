@@ -2,26 +2,30 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Optional
 
+import jinja2
 from google import genai
 import redis.asyncio as aioredis
 
 from app.config import get_settings
-from app.models.schemas import AIAnalysisBlock, NewsItem
+from app.models.schemas import AnalystReportBlock, NewsItem
 from app.services.cache_service import cache_get, cache_set, get_cache_key
 
 logger = logging.getLogger("marketmind.ai")
 
 # Gemini model identifiers with fallback cascade
+# 2.5-flash/lite = 20 req/day free; 1.5-flash/8b = 1500 req/day free
 FALLBACK_MODELS = [
     "gemini-2.5-flash",
     "gemini-2.5-flash-lite",
-    "gemini-3.1-flash-lite",
-    "gemini-3.0-flash",
+    "gemini-1.5-flash",
+    "gemini-1.5-flash-8b",
 ]
 
 
@@ -30,101 +34,16 @@ def _get_client() -> genai.Client:
     return genai.Client(api_key=settings.gemini_api_key)
 
 
-def _get_prompt_template(asset_class: str) -> str:
-    """Return the prompt template for the given asset class."""
-    templates = {
-        "equity": """Analyze {symbol} ({name}), a {exchange}-listed equity.
-
-Current Price: {price} | Change: {change_pct}%
-P/E: {pe_ratio} | EPS: {eps_ttm} | Market Cap: {market_cap}
-52W High: {high_52w} | 52W Low: {low_52w}
-Revenue Growth: {revenue_growth} | Net Margin: {net_margin}
-Analyst Rating: {analyst_rating} | Target: {target_price}
-
-Recent Headlines:
-{headlines}
-
-Provide a JSON response with exactly this structure:
-{{"summary": "2-3 sentence market overview",
-"price_action": "1-2 sentence price action analysis",
-"bull_case": ["point 1", "point 2", "point 3"],
-"bear_case": ["point 1", "point 2", "point 3"],
-"key_risks": ["risk 1", "risk 2"],
-"outlook_rating": "Strong Buy|Buy|Neutral|Sell|Strong Sell",
-"outlook_rationale": "1-2 sentence justification"}}""",
-
-        "crypto": """Analyze {symbol} ({name}), a cryptocurrency.
-
-Current Price: {price} | Change: {change_pct}%
-Market Cap: {market_cap}
-52W High: {high_52w} | 52W Low: {low_52w}
-
-Recent Headlines:
-{headlines}
-
-Provide a JSON response with exactly this structure:
-{{"summary": "2-3 sentence market overview",
-"price_action": "1-2 sentence price action analysis",
-"bull_case": ["point 1", "point 2", "point 3"],
-"bear_case": ["point 1", "point 2", "point 3"],
-"key_risks": ["risk 1", "risk 2"],
-"outlook_rating": "Strong Buy|Buy|Neutral|Sell|Strong Sell",
-"outlook_rationale": "1-2 sentence justification"}}""",
-
-        "commodity": """Analyze {symbol} ({name}), a commodity.
-
-Current Price: {price} | Change: {change_pct}%
-52W High: {high_52w} | 52W Low: {low_52w}
-
-Recent Headlines:
-{headlines}
-
-Provide a JSON response with exactly this structure:
-{{"summary": "2-3 sentence market overview",
-"price_action": "1-2 sentence price action analysis",
-"bull_case": ["point 1", "point 2", "point 3"],
-"bear_case": ["point 1", "point 2", "point 3"],
-"key_risks": ["risk 1", "risk 2"],
-"outlook_rating": "Strong Buy|Buy|Neutral|Sell|Strong Sell",
-"outlook_rationale": "1-2 sentence justification"}}""",
-
-        "fx": """Analyze {symbol} ({name}), a forex pair.
-
-Current Price: {price} | Change: {change_pct}%
-52W High: {high_52w} | 52W Low: {low_52w}
-
-Recent Headlines:
-{headlines}
-
-Provide a JSON response with exactly this structure:
-{{"summary": "2-3 sentence market overview",
-"price_action": "1-2 sentence price action analysis",
-"bull_case": ["point 1", "point 2", "point 3"],
-"bear_case": ["point 1", "point 2", "point 3"],
-"key_risks": ["risk 1", "risk 2"],
-"outlook_rating": "Strong Buy|Buy|Neutral|Sell|Strong Sell",
-"outlook_rationale": "1-2 sentence justification"}}""",
-
-        "etf": """Analyze {symbol} ({name}), an ETF.
-
-Current Price: {price} | Change: {change_pct}%
-P/E: {pe_ratio} | Market Cap: {market_cap}
-52W High: {high_52w} | 52W Low: {low_52w}
-Dividend Yield: {dividend_yield}
-
-Recent Headlines:
-{headlines}
-
-Provide a JSON response with exactly this structure:
-{{"summary": "2-3 sentence market overview",
-"price_action": "1-2 sentence price action analysis",
-"bull_case": ["point 1", "point 2", "point 3"],
-"bear_case": ["point 1", "point 2", "point 3"],
-"key_risks": ["risk 1", "risk 2"],
-"outlook_rating": "Strong Buy|Buy|Neutral|Sell|Strong Sell",
-"outlook_rationale": "1-2 sentence justification"}}""",
-    }
-    return templates.get(asset_class, templates["equity"])
+def _get_prompt_template(asset_class: str) -> jinja2.Template:
+    """Load and return the Jinja2 prompt template for the asset class."""
+    prompts_dir = Path(__file__).parent.parent / "prompts"
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader(prompts_dir))
+    
+    file_name = f"{asset_class}.j2"
+    if not (prompts_dir / file_name).exists():
+        file_name = "equity.j2"
+        
+    return env.get_template(file_name)
 
 
 async def generate_analysis(
@@ -132,7 +51,8 @@ async def generate_analysis(
     data: dict,
     news: list[NewsItem],
     redis_client: Optional[aioredis.Redis] = None,
-) -> Optional[AIAnalysisBlock]:
+    refresh: bool = False,
+) -> Optional[AnalystReportBlock]:
     """
     Generate AI analysis using Gemini.
     Caches result in Redis for 1 hour.
@@ -141,11 +61,11 @@ async def generate_analysis(
     cache_key = get_cache_key("ai", symbol)
 
     # Check cache
-    if redis_client:
+    if redis_client and not refresh:
         cached = await cache_get(redis_client, cache_key)
         if cached:
             logger.debug(f"AI cache HIT for {symbol}")
-            return AIAnalysisBlock(**cached)
+            return AnalystReportBlock(**cached)
 
     # Build prompt
     asset_class = data.get("asset_class", "equity")
@@ -178,14 +98,18 @@ async def generate_analysis(
         "headlines": headlines,
     }
 
-    prompt = template.format(**prompt_data)
+    prompt = template.render(**prompt_data)
 
     client = _get_client()
     for model_name in FALLBACK_MODELS:
         try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
+            response = await asyncio.wait_for(
+                asyncio.to_thread(
+                    client.models.generate_content,
+                    model=model_name,
+                    contents=prompt,
+                ),
+                timeout=5.0,
             )
 
             if not response.text:
@@ -200,14 +124,17 @@ async def generate_analysis(
 
             parsed = json.loads(raw_text)
 
-            analysis = AIAnalysisBlock(
-                summary=parsed["summary"],
-                price_action=parsed["price_action"],
-                bull_case=parsed["bull_case"][:3],
-                bear_case=parsed["bear_case"][:3],
-                key_risks=parsed["key_risks"][:3],
-                outlook_rating=parsed["outlook_rating"],
-                outlook_rationale=parsed["outlook_rationale"],
+            analysis = AnalystReportBlock(
+                summary=parsed.get("summary", "N/A"),
+                price_action=parsed.get("price_action", "N/A"),
+                bull_case=list(parsed.get("bull_case", []))[:3],
+                bear_case=list(parsed.get("bear_case", []))[:3],
+                key_risks=list(parsed.get("key_risks", []))[:3],
+                investment_thesis=str(parsed.get("investment_thesis", "N/A")),
+                valuation_commentary=str(parsed.get("valuation_commentary", "N/A")),
+                catalysts=list(parsed.get("catalysts", []))[:3],
+                outlook_rating=parsed.get("outlook_rating", "Neutral"),
+                outlook_rationale=parsed.get("outlook_rationale", "N/A"),
                 generated_at=datetime.now(timezone.utc).isoformat(),
                 model=model_name,
             )
@@ -260,9 +187,13 @@ Return ONLY the JSON array, no other text."""
     client = _get_client()
     for model_name in FALLBACK_MODELS:
         try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=prompt,
+            response = await asyncio.wait_for(
+                asyncio.to_thread(
+                    client.models.generate_content,
+                    model=model_name,
+                    contents=prompt,
+                ),
+                timeout=5.0,
             )
 
             if not response.text:

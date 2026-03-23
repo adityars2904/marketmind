@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     allowed_origins: str = "http://localhost:3000"
 
     # Optional
+    fmp_api_key: str | None = None
     alpha_vantage_key: str | None = None
     log_level: str = "INFO"
 

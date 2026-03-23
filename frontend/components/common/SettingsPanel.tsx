@@ -8,8 +8,9 @@ import { useSettings } from "@/store/settingsStore";
 import { patchSettings } from "@/lib/api";
 
 interface Props {
-  open: boolean;
-  onClose: () => void;
+  open?: boolean;
+  onClose?: () => void;
+  isPage?: boolean;
 }
 
 const EXCHANGES = ["GLOBAL", "NSE", "BSE", "NASDAQ", "NYSE", "CRYPTO"] as const;
@@ -18,12 +19,14 @@ const INDICATORS = ["rsi", "macd", "bb", "ema_50", "ema_200", "vwap"] as const;
 const THEMES = ["system", "light", "dark"] as const;
 const WATCHLIST_VIEWS = ["table", "cards"] as const;
 const CURRENCIES = ["local", "usd"] as const;
+const REPORT_SECTIONS = ["thesis", "cases", "risks"] as const;
 
 type Theme = (typeof THEMES)[number];
 type WatchlistView = (typeof WATCHLIST_VIEWS)[number];
 type CurrencyDisplay = (typeof CURRENCIES)[number];
+type ReportSection = (typeof REPORT_SECTIONS)[number];
 
-export default function SettingsPanel({ open, onClose }: Props) {
+export default function SettingsPanel({ open = true, onClose, isPage = false }: Props) {
   const settings = useSettings();
   const [theme, setTheme] = useState<Theme>(settings.theme as Theme);
   const [defaultExchange, setDefaultExchange] = useState(settings.default_exchange);
@@ -31,6 +34,7 @@ export default function SettingsPanel({ open, onClose }: Props) {
   const [defaultIndicators, setDefaultIndicators] = useState<string[]>(settings.default_indicators);
   const [watchlistView, setWatchlistView] = useState<WatchlistView>(settings.watchlist_view as WatchlistView);
   const [currencyDisplay, setCurrencyDisplay] = useState<CurrencyDisplay>(settings.currency_display as CurrencyDisplay);
+  const [defaultReportSection, setDefaultReportSection] = useState<ReportSection>((settings.default_report_section || "thesis") as ReportSection);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -40,6 +44,7 @@ export default function SettingsPanel({ open, onClose }: Props) {
     setDefaultIndicators(settings.default_indicators);
     setWatchlistView(settings.watchlist_view as WatchlistView);
     setCurrencyDisplay(settings.currency_display as CurrencyDisplay);
+    setDefaultReportSection((settings.default_report_section || "thesis") as ReportSection);
   }, [settings]);
 
   const handleSave = async () => {
@@ -51,11 +56,12 @@ export default function SettingsPanel({ open, onClose }: Props) {
       default_indicators: defaultIndicators,
       watchlist_view: watchlistView,
       currency_display: currencyDisplay,
+      default_report_section: defaultReportSection,
     };
     try {
       await patchSettings(updates);
       useSettings.setState(updates);
-      onClose();
+      if (onClose) onClose();
     } catch (err) {
       console.error("Failed to save settings:", err);
     } finally {
@@ -70,6 +76,7 @@ export default function SettingsPanel({ open, onClose }: Props) {
     setDefaultIndicators([]);
     setWatchlistView("table");
     setCurrencyDisplay("local");
+    setDefaultReportSection("thesis");
   };
 
   const toggleIndicator = (ind: string) => {
@@ -78,23 +85,31 @@ export default function SettingsPanel({ open, onClose }: Props) {
     );
   };
 
-  if (!open) return null;
+  if (!open && !isPage) return null;
 
   return (
     <>
-      {/* Overlay */}
-      <div className="fixed inset-0 bg-black/40 z-40" onClick={onClose} />
+      {/* Overlay for Drawer */}
+      {!isPage && <div className="fixed inset-0 bg-black/40 z-40" onClick={onClose} />}
 
-      {/* Drawer */}
-      <div className="fixed right-0 top-0 h-full w-full max-w-md bg-[var(--surface)] border-l border-[var(--border)] z-50 overflow-y-auto shadow-2xl animate-slide-in">
-        <div className="p-6 space-y-6">
+      {/* Main Container */}
+      <div 
+        className={
+          isPage 
+            ? "w-full max-w-2xl bg-[var(--surface-alt)] border border-[var(--border)] rounded-2xl shadow-xl mx-auto"
+            : "fixed right-0 top-0 h-full w-full max-w-md bg-[var(--surface)] border-l border-[var(--border)] z-50 overflow-y-auto shadow-2xl animate-slide-in"
+        }
+      >
+        <div className="p-6 md:p-8 space-y-6 md:space-y-8">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold">Settings</h2>
-            <button onClick={onClose} className="text-[var(--muted)] hover:text-[var(--foreground)] p-1">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M18 6 6 18" /><path d="m6 6 12 12" />
-              </svg>
-            </button>
+            <h2 className="text-xl md:text-2xl font-bold">Settings</h2>
+            {!isPage && onClose && (
+              <button onClick={onClose} className="text-[var(--muted)] hover:text-[var(--foreground)] p-1">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+                </svg>
+              </button>
+            )}
           </div>
 
           {/* Theme */}
@@ -147,6 +162,15 @@ export default function SettingsPanel({ open, onClose }: Props) {
             <div className="flex gap-2">
               {CURRENCIES.map((c) => (
                 <Pill key={c} label={c.toUpperCase()} active={currencyDisplay === c} onClick={() => setCurrencyDisplay(c)} />
+              ))}
+            </div>
+          </SettingGroup>
+
+          {/* Default Report Section */}
+          <SettingGroup label="Default Report Section">
+            <div className="flex gap-2">
+              {REPORT_SECTIONS.map((rs) => (
+                <Pill key={rs} label={rs} active={defaultReportSection === rs} onClick={() => setDefaultReportSection(rs)} />
               ))}
             </div>
           </SettingGroup>
