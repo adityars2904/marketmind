@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 import Navbar from "@/components/layout/Navbar";
+import AppSync from "@/components/common/AppSync";
 
 export default function RootLayout({
   children,
@@ -25,6 +26,7 @@ export default function RootLayout({
       </head>
       <body className="bg-[var(--surface)] text-[var(--foreground)] antialiased transition-colors duration-200">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          <AppSync />
           <Navbar />
           <main className="min-h-screen">{children}</main>
         </ThemeProvider>

@@ -42,6 +42,12 @@ export default function Navbar() {
               <Link href="/watchlist" className="hover:text-[var(--foreground)] transition-colors">
                 Watchlist
               </Link>
+              <Link href="/portfolio" className="hover:text-[var(--foreground)] transition-colors">
+                Portfolio
+              </Link>
+              <Link href="/alerts" className="hover:text-[var(--foreground)] transition-colors">
+                Alerts
+              </Link>
             </div>
 
             {/* Settings gear */}

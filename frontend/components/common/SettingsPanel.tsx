@@ -2,10 +2,10 @@
 
 /**
  * SettingsPanel — drawer-style settings panel.
+ * Saves to the backend via store.save() which PATCHes /api/v1/settings.
  */
 import { useState, useEffect } from "react";
 import { useSettings } from "@/store/settingsStore";
-import { patchSettings } from "@/lib/api";
 
 interface Props {
   open?: boolean;
@@ -35,7 +35,7 @@ export default function SettingsPanel({ open = true, onClose, isPage = false }: 
   const [watchlistView, setWatchlistView] = useState<WatchlistView>(settings.watchlist_view as WatchlistView);
   const [currencyDisplay, setCurrencyDisplay] = useState<CurrencyDisplay>(settings.currency_display as CurrencyDisplay);
   const [defaultReportSection, setDefaultReportSection] = useState<ReportSection>((settings.default_report_section || "thesis") as ReportSection);
-  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   useEffect(() => {
     setTheme(settings.theme as Theme);
@@ -48,7 +48,7 @@ export default function SettingsPanel({ open = true, onClose, isPage = false }: 
   }, [settings]);
 
   const handleSave = async () => {
-    setSaving(true);
+    setSaveStatus("saving");
     const updates = {
       theme,
       default_exchange: defaultExchange,
@@ -59,13 +59,14 @@ export default function SettingsPanel({ open = true, onClose, isPage = false }: 
       default_report_section: defaultReportSection,
     };
     try {
-      await patchSettings(updates);
-      useSettings.setState(updates);
+      await settings.save(updates);
+      setSaveStatus("saved");
+      setTimeout(() => setSaveStatus("idle"), 2000);
       if (onClose) onClose();
     } catch (err) {
       console.error("Failed to save settings:", err);
-    } finally {
-      setSaving(false);
+      setSaveStatus("error");
+      setTimeout(() => setSaveStatus("idle"), 3000);
     }
   };
 
@@ -93,16 +94,26 @@ export default function SettingsPanel({ open = true, onClose, isPage = false }: 
       {!isPage && <div className="fixed inset-0 bg-black/40 z-40" onClick={onClose} />}
 
       {/* Main Container */}
-      <div 
+      <div
         className={
-          isPage 
+          isPage
             ? "w-full max-w-2xl bg-[var(--surface-alt)] border border-[var(--border)] rounded-2xl shadow-xl mx-auto"
             : "fixed right-0 top-0 h-full w-full max-w-md bg-[var(--surface)] border-l border-[var(--border)] z-50 overflow-y-auto shadow-2xl animate-slide-in"
         }
       >
         <div className="p-6 md:p-8 space-y-6 md:space-y-8">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl md:text-2xl font-bold">Settings</h2>
+            <div className="flex items-center gap-3">
+              <h2 className="text-xl md:text-2xl font-bold">Settings</h2>
+              {/* Cloud sync status badge */}
+              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                settings.synced
+                  ? "bg-emerald-500/10 text-emerald-500"
+                  : "bg-[var(--surface-alt)] text-[var(--muted)]"
+              }`}>
+                {settings.synced ? "✓ Synced" : "Local"}
+              </span>
+            </div>
             {!isPage && onClose && (
               <button onClick={onClose} className="text-[var(--muted)] hover:text-[var(--foreground)] p-1">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -176,20 +187,25 @@ export default function SettingsPanel({ open = true, onClose, isPage = false }: 
           </SettingGroup>
 
           {/* Actions */}
-          <div className="flex gap-3 pt-4 border-t border-[var(--border)]">
-            <button
-              onClick={handleReset}
-              className="flex-1 py-2.5 rounded-xl border border-[var(--border)] text-sm font-medium hover:bg-[var(--surface-alt)] transition-colors"
-            >
-              Reset to Defaults
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="flex-1 py-2.5 rounded-xl bg-[var(--accent)] text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              {saving ? "Saving..." : "Save"}
-            </button>
+          <div className="space-y-3 pt-4 border-t border-[var(--border)]">
+            <div className="flex gap-3">
+              <button
+                onClick={handleReset}
+                className="flex-1 py-2.5 rounded-xl border border-[var(--border)] text-sm font-medium hover:bg-[var(--surface-alt)] transition-colors"
+              >
+                Reset to Defaults
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={saveStatus === "saving"}
+                className="flex-1 py-2.5 rounded-xl bg-[var(--accent)] text-white text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
+              >
+                {saveStatus === "saving" ? "Saving..." : saveStatus === "saved" ? "✓ Saved" : saveStatus === "error" ? "Error" : "Save"}
+              </button>
+            </div>
+            {saveStatus === "error" && (
+              <p className="text-xs text-red-500 text-center">Failed to save to server. Changes kept locally.</p>
+            )}
           </div>
         </div>
       </div>

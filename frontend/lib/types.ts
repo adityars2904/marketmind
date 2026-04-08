@@ -242,3 +242,80 @@ export interface HealthResponse {
 }
 
 export type TimeRange = "1d" | "1wk" | "1mo" | "3mo" | "6mo" | "1y" | "5y" | "max";
+
+// ---------------------------------------------------------------------------
+// Server-side User / Settings (from /api/v1/settings)
+// ---------------------------------------------------------------------------
+export interface UserSchema {
+  id: string;
+  theme: string;
+  default_exchange: string;
+  default_time_range: string;
+  default_indicators: string[];
+  watchlist_view: string;
+  currency_display: string;
+  default_report_section: string;
+  created_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// Server-side Watchlists (from /api/v1/watchlists)
+// ---------------------------------------------------------------------------
+export interface WatchlistServerItem {
+  id: number;
+  watchlist_id: number;
+  symbol: string;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface WatchlistServer {
+  id: number;
+  user_id: string;
+  name: string;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+  items: WatchlistServerItem[];
+}
+
+// ---------------------------------------------------------------------------
+// Portfolio (from /api/v1/portfolio)
+// ---------------------------------------------------------------------------
+export interface PortfolioSnapshot {
+  id: number;
+  user_id: string;
+  symbol: string;
+  quantity: number;
+  average_cost: number;
+  snapshot_date: string; // YYYY-MM-DD
+  created_at: string;
+}
+
+export interface PortfolioSnapshotCreate {
+  symbol: string;
+  quantity: number;
+  average_cost: number;
+  snapshot_date: string; // YYYY-MM-DD
+}
+
+// ---------------------------------------------------------------------------
+// Price Alerts (from /api/v1/alerts)
+// ---------------------------------------------------------------------------
+export interface PriceAlert {
+  id: number;
+  user_id: string;
+  symbol: string;
+  condition: "above" | "below";
+  target_price: number;
+  is_triggered: boolean;
+  created_at: string;
+  triggered_at: string | null;
+}
+
+export interface PriceAlertCreate {
+  symbol: string;
+  condition: "above" | "below";
+  target_price: number;
+}
+
