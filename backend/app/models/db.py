@@ -4,21 +4,98 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
     Date,
     DateTime,
+    ForeignKey,
     Index,
     Numeric,
     String,
     Text,
     UniqueConstraint,
     JSON,
+    Integer,
 )
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, relationship
 
 
 class Base(DeclarativeBase):
     pass
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(String(50), primary_key=True)
+    theme = Column(String(20), nullable=False, default="system")
+    default_exchange = Column(String(20), nullable=False, default="GLOBAL")
+    default_time_range = Column(String(10), nullable=False, default="1y")
+    default_indicators = Column(JSON, nullable=False, default=list)
+    watchlist_view = Column(String(20), nullable=False, default="table")
+    currency_display = Column(String(10), nullable=False, default="local")
+    default_report_section = Column(String(30), nullable=False, default="thesis")
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    
+    watchlists = relationship("Watchlist", back_populates="user", cascade="all, delete-orphan")
+    portfolio_snapshots = relationship("PortfolioSnapshot", back_populates="user", cascade="all, delete-orphan")
+    price_alerts = relationship("PriceAlert", back_populates="user", cascade="all, delete-orphan")
+
+
+class Watchlist(Base):
+    __tablename__ = "watchlists"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(100), nullable=False)
+    is_default = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    user = relationship("User", back_populates="watchlists")
+    items = relationship("WatchlistItem", back_populates="watchlist", cascade="all, delete-orphan", order_by="WatchlistItem.sort_order")
+
+
+class WatchlistItem(Base):
+    __tablename__ = "watchlist_items"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    watchlist_id = Column(BigInteger, ForeignKey("watchlists.id", ondelete="CASCADE"), nullable=False, index=True)
+    symbol = Column(String(32), ForeignKey("symbols.symbol", ondelete="CASCADE"), nullable=False)
+    sort_order = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+
+    watchlist = relationship("Watchlist", back_populates="items")
+    # symbol_details = relationship("Symbol")
+
+
+class PortfolioSnapshot(Base):
+    __tablename__ = "portfolio_snapshots"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    symbol = Column(String(32), ForeignKey("symbols.symbol", ondelete="CASCADE"), nullable=False)
+    quantity = Column(Numeric(18, 6), nullable=False)
+    average_cost = Column(Numeric(18, 6), nullable=False)
+    snapshot_date = Column(Date, nullable=False, default=date.today)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+
+    user = relationship("User", back_populates="portfolio_snapshots")
+
+
+class PriceAlert(Base):
+    __tablename__ = "price_alerts"
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    symbol = Column(String(32), ForeignKey("symbols.symbol", ondelete="CASCADE"), nullable=False)
+    condition = Column(String(20), nullable=False)  # "above", "below"
+    target_price = Column(Numeric(18, 6), nullable=False)
+    is_triggered = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    triggered_at = Column(DateTime(timezone=True), nullable=True)
+
+    user = relationship("User", back_populates="price_alerts")
 
 
 class OHLCVDaily(Base):

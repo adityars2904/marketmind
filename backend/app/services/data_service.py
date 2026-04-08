@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 import yfinance as yf
 import pandas as pd
@@ -14,7 +14,6 @@ from sqlalchemy import text
 from app.models.schemas import (
     Candle,
     FundamentalsBlock,
-    Indicators,
     OHLCVBlock,
     QuoteBlock,
 )

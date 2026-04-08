@@ -1,7 +1,6 @@
 """Unit tests for data_service — can run independently with pytest."""
 
 import pytest
-import pytest_asyncio
 
 from app.services.data_service import (
     fetch_ticker_data,

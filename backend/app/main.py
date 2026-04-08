@@ -67,6 +67,7 @@ app.add_middleware(
 # ---------------------------------------------------------------------------
 from app.routers import health, ticker, peers, search, screener, watchlist, market, analysis  # noqa: E402
 from app.routers import settings as settings_router  # noqa: E402
+from app.routers import watchlist_server, portfolio, alerts  # noqa: E402
 
 app.include_router(health.router, prefix="/api/v1", tags=["health"])
 app.include_router(ticker.router, prefix="/api/v1", tags=["ticker"])
@@ -77,3 +78,6 @@ app.include_router(watchlist.router, prefix="/api/v1", tags=["watchlist"])
 app.include_router(market.router, prefix="/api/v1", tags=["market"])
 app.include_router(settings_router.router, prefix="/api/v1", tags=["settings"])
 app.include_router(analysis.router, prefix="/api", tags=["analysis"])
+app.include_router(watchlist_server.router, prefix="/api/v1", tags=["watchlists_server"])
+app.include_router(portfolio.router, prefix="/api/v1", tags=["portfolio"])
+app.include_router(alerts.router, prefix="/api/v1", tags=["alerts"])

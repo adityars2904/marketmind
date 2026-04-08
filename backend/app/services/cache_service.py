@@ -8,7 +8,6 @@ from typing import Any, Optional
 
 import redis.asyncio as aioredis
 
-from app.config import get_settings
 
 logger = logging.getLogger("marketmind.cache_service")
 

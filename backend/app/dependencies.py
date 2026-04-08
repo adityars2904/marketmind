@@ -3,6 +3,7 @@
 from typing import AsyncGenerator
 
 import redis.asyncio as aioredis
+from contextlib import asynccontextmanager
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.config import Settings, get_settings
@@ -34,7 +35,7 @@ def _get_session_factory(settings: Settings) -> async_sessionmaker[AsyncSession]
     return _async_session_factory
 
 
-from contextlib import asynccontextmanager
+
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """Yield an async DB session for FastAPI dependency injection."""

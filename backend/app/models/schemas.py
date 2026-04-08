@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -192,6 +192,7 @@ class UserSettingsUpdate(BaseModel):
     default_indicators: Optional[list[str]] = None
     watchlist_view: Optional[str] = None
     currency_display: Optional[str] = None
+    default_report_section: Optional[str] = None
 
 
 # ---------------------------------------------------------------------------
@@ -276,3 +277,92 @@ class HealthResponse(BaseModel):
     db_connected: bool
     redis_connected: bool
     timestamp: str  # ISO8601
+
+
+# ---------------------------------------------------------------------------
+# Database Domain Schemas (Users, Watchlists, Portfolio, Alerts)
+# ---------------------------------------------------------------------------
+
+class UserSchema(BaseModel):
+    id: str
+    theme: str
+    default_exchange: str
+    default_time_range: str
+    default_indicators: list[str]
+    watchlist_view: str
+    currency_display: str
+    default_report_section: str
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class WatchlistItemSchema(BaseModel):
+    id: int
+    watchlist_id: int
+    symbol: str
+    sort_order: int
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class WatchlistSchema(BaseModel):
+    id: int
+    user_id: str
+    name: str
+    is_default: bool
+    created_at: datetime
+    updated_at: datetime
+    items: list[WatchlistItemSchema] = Field(default_factory=list)
+    
+    class Config:
+        from_attributes = True
+
+class WatchlistCreate(BaseModel):
+    name: str
+    is_default: Optional[bool] = False
+
+class WatchlistUpdate(BaseModel):
+    name: Optional[str] = None
+    is_default: Optional[bool] = None
+
+class WatchlistItemCreate(BaseModel):
+    symbol: str
+    sort_order: Optional[int] = 0
+
+class PortfolioSnapshotSchema(BaseModel):
+    id: int
+    user_id: str
+    symbol: str
+    quantity: float
+    average_cost: float
+    snapshot_date: date  # DB column is Date, not DateTime
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class PortfolioSnapshotCreate(BaseModel):
+    symbol: str
+    quantity: float
+    average_cost: float
+    snapshot_date: str # ISO8601 YYYY-MM-DD
+
+class PriceAlertSchema(BaseModel):
+    id: int
+    user_id: str
+    symbol: str
+    condition: str # "above" | "below"
+    target_price: float
+    is_triggered: bool
+    created_at: datetime
+    triggered_at: Optional[datetime] = None
+    
+    class Config:
+        from_attributes = True
+
+class PriceAlertCreate(BaseModel):
+    symbol: str
+    condition: str
+    target_price: float

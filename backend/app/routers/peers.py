@@ -8,7 +8,7 @@ from typing import Optional
 
 import yfinance as yf
 import redis.asyncio as aioredis
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from app.config import get_settings
 from app.dependencies import get_redis
@@ -25,12 +25,12 @@ def _sync_fetch_peers(symbol: str) -> list[str]:
         ticker = yf.Ticker(symbol)
         info = ticker.info
         # Try to get recommendations or industry peers
-        industry = info.get("industry", "")
-        sector = info.get("sector", "")
+        info.get("industry", "")
+        info.get("sector", "")
 
         # yfinance doesn't have a direct peer API,
         # so we get recommended symbols or use industry grouping
-        recs = getattr(ticker, "recommendations", None)
+        getattr(ticker, "recommendations", None)
         # Fallback: return common peers based on sector
         return []
     except Exception:

@@ -1,6 +1,5 @@
 """Unit tests for ai_service — can run independently with pytest."""
 
-import pytest
 
 from app.services.ai_service import (
     _get_prompt_template,

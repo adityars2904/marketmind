@@ -1,6 +1,5 @@
 """Unit tests for technical_service — can run independently with pytest."""
 
-import pytest
 import pandas as pd
 
 from app.services.technical_service import compute_indicators
@@ -58,9 +57,9 @@ class TestComputeIndicators:
         assert len(result.bb_mid) == len(df)
         assert len(result.bb_lower) == len(df)
         # Upper should be >= mid >= lower where all are non-None
-        for u, m, l in zip(result.bb_upper, result.bb_mid, result.bb_lower):
-            if u is not None and m is not None and l is not None:
-                assert u >= m >= l
+        for u, m, _l in zip(result.bb_upper, result.bb_mid, result.bb_lower):
+            if u is not None and m is not None and _l is not None:
+                assert u >= m >= _l
 
     def test_ema_50_200(self):
         df = _make_sample_df(250)

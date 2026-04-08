@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import httpx
 import asyncio
 import logging
-from typing import Any
 
 import yfinance as yf
 
@@ -35,7 +35,6 @@ SCREENER_UNIVERSE: dict[str, list[str]] = {
 }
 
 
-import httpx
 
 # Global cache for FX rates (lazy loaded)
 _FX_RATES: dict[str, float] = {}
@@ -74,7 +73,7 @@ def _sync_fetch_screener_data(symbol: str, rates: dict[str, float]) -> dict | No
         market_cap = info.get("marketCap")
         usd_market_cap = round(market_cap / rate) if market_cap else None
 
-        prev = info.get("previousClose") or info.get("regularMarketPreviousClose", 0)
+        info.get("previousClose") or info.get("regularMarketPreviousClose", 0)
         high_52 = info.get("fiftyTwoWeekHigh")
         low_52 = info.get("fiftyTwoWeekLow")
         change_52 = None
